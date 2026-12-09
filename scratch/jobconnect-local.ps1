@@ -1,7 +1,8 @@
 param(
     [switch]$Stop,
     [switch]$NoBrowser,
-    [switch]$Test
+    [switch]$Test,
+    [switch]$Wait
 )
 
 $ErrorActionPreference = 'Stop'
@@ -207,6 +208,17 @@ try {
     Write-Host '  Ung vien: ungvien@jobconnect.vn'
     Write-Host 'Bam DUNG_JOBCONNECT.bat de dung web. Huong dan test: HUONG_DAN_TEST.md'
     if (-not $NoBrowser) { Start-Process $url | Out-Null }
+    if ($hasLock) {
+        $mutex.ReleaseMutex()
+        $hasLock = $false
+    }
+    if ($Wait) {
+        $targetPid = if ($null -ne $server) { $server.Id } elseif ($null -ne $saved) { $saved.Process.Id } else { $null }
+        if ($targetPid) {
+            Write-Host ('[JobConnect Daemon] Web dang hoat dong tai ' + $url) -ForegroundColor Cyan
+            Wait-Process -Id $targetPid
+        }
+    }
 } catch {
     Write-Host ('LOI: ' + $_.Exception.Message) -ForegroundColor Red
     exit 1
