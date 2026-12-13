@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Middleware\EnsureSessionPasswordIsCurrent;
+use App\Mail\ResetPasswordMail;
 use App\Models\Company;
 use App\Models\RolePermission;
 use App\Models\User;
@@ -10,8 +12,12 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
+use Throwable;
 
 class AuthController extends Controller
 {
@@ -53,6 +59,7 @@ class AuthController extends Controller
             }
 
             $request->session()->regenerate();
+            EnsureSessionPasswordIsCurrent::remember($request, $user);
 
             return $this->redirectAfterAuth($request, $user)
                 ->with('success', 'Đăng nhập thành công! Chào mừng '.$user->name);
@@ -79,7 +86,7 @@ class AuthController extends Controller
         $rules = [
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users'],
-            'password' => ['required', 'string', 'min:6', 'confirmed'],
+            'password' => ['required', 'string', 'confirmed', Password::defaults()],
             'phone' => ['nullable', 'string', 'max:20'],
             'role' => ['required', 'in:candidate,employer'],
         ];
@@ -95,7 +102,7 @@ class AuthController extends Controller
             'email.required' => 'Vui lòng nhập email.',
             'email.unique' => 'Email này đã được sử dụng trên hệ thống.',
             'password.required' => 'Vui lòng nhập mật khẩu.',
-            'password.min' => 'Mật khẩu phải có tối thiểu 6 ký tự.',
+            'password.min' => 'Mật khẩu phải có tối thiểu 8 ký tự.',
             'password.confirmed' => 'Xác nhận mật khẩu không trùng khớp.',
             'company_name.required' => 'Vui lòng nhập tên công ty/doanh nghiệp.',
             'city.required' => 'Vui lòng chọn tỉnh/thành phố đặt trụ sở.',
@@ -123,6 +130,7 @@ class AuthController extends Controller
 
         Auth::login($user);
         $request->session()->regenerate();
+        EnsureSessionPasswordIsCurrent::remember($request, $user);
 
         return $this->redirectAfterAuth($request, $user)
             ->with('success', 'Đăng ký tài khoản thành công!');
@@ -213,13 +221,39 @@ class AuthController extends Controller
 
         $resetUrl = route('password.reset', ['token' => $plainToken, 'email' => $user->email]);
 
+        $mailSent = $this->sendResetMail($user, $resetUrl);
         $response = back()->with('success', $genericMessage);
 
-        if (app()->environment('local', 'testing')) {
+        // Chỉ khi chạy demo trên máy (chưa cấu hình SMTP hoặc gửi lỗi) mới hiện link ngay trên màn hình.
+        if (app()->environment('local', 'testing') && (! $mailSent || $this->isFakeMailer())) {
             $response->with('demo_reset_url', $resetUrl);
         }
 
         return $response;
+    }
+
+    /**
+     * Gửi email chứa liên kết đặt lại mật khẩu. Trả về false nếu máy chủ mail lỗi.
+     */
+    protected function sendResetMail(User $user, string $resetUrl): bool
+    {
+        try {
+            Mail::to($user->email)->send(new ResetPasswordMail($user, $resetUrl));
+
+            return true;
+        } catch (Throwable $exception) {
+            Log::warning('Không gửi được email đặt lại mật khẩu', ['user_id' => $user->id, 'error' => $exception->getMessage()]);
+
+            return false;
+        }
+    }
+
+    /**
+     * Mailer "log"/"array" không gửi thư thật nên vẫn cần hiện link demo.
+     */
+    protected function isFakeMailer(): bool
+    {
+        return in_array(config('mail.default'), ['log', 'array'], true);
     }
 
     public function showResetPasswordForm(Request $request, string $token)
@@ -235,11 +269,11 @@ class AuthController extends Controller
         $validated = $request->validate([
             'token' => ['required', 'string'],
             'email' => ['required', 'email'],
-            'password' => ['required', 'string', 'min:6', 'confirmed'],
+            'password' => ['required', 'string', 'confirmed', Password::defaults()],
         ], [
             'email.required' => 'Vui lòng nhập địa chỉ email.',
             'password.required' => 'Vui lòng nhập mật khẩu mới.',
-            'password.min' => 'Mật khẩu mới phải có tối thiểu 6 ký tự.',
+            'password.min' => 'Mật khẩu mới phải có tối thiểu 8 ký tự.',
             'password.confirmed' => 'Xác nhận mật khẩu không trùng khớp.',
         ]);
 
@@ -278,11 +312,11 @@ class AuthController extends Controller
     {
         $validated = $request->validate([
             'current_password' => ['required', 'string'],
-            'password' => ['required', 'string', 'min:6', 'confirmed', 'different:current_password'],
+            'password' => ['required', 'string', 'confirmed', 'different:current_password', Password::defaults()],
         ], [
             'current_password.required' => 'Vui lòng nhập mật khẩu hiện tại.',
             'password.required' => 'Vui lòng nhập mật khẩu mới.',
-            'password.min' => 'Mật khẩu mới phải có tối thiểu 6 ký tự.',
+            'password.min' => 'Mật khẩu mới phải có tối thiểu 8 ký tự.',
             'password.confirmed' => 'Xác nhận mật khẩu mới không trùng khớp.',
             'password.different' => 'Mật khẩu mới phải khác mật khẩu hiện tại.',
         ]);
@@ -294,6 +328,12 @@ class AuthController extends Controller
 
         $user->update(['password' => Hash::make($validated['password'])]);
 
-        return back()->with('success', 'Đã cập nhật mật khẩu tài khoản thành công.');
+        // Đổi mật khẩu thì các phiên trên thiết bị khác bị đăng xuất (EnsureSessionPasswordIsCurrent);
+        // phiên hiện tại ghi nhận mật khẩu mới để tiếp tục dùng. Cookie "Ghi nhớ đăng nhập" cũ cũng bị vô hiệu.
+        $user->forceFill(['remember_token' => Str::random(60)])->save();
+        $request->session()->regenerate();
+        EnsureSessionPasswordIsCurrent::remember($request, $user);
+
+        return back()->with('success', 'Đã cập nhật mật khẩu. Các thiết bị khác đã được đăng xuất.');
     }
 }

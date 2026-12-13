@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\ApplicationStatus;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -16,6 +17,26 @@ class JobPost extends Model
 
     protected $table = 'job_posts';
 
+    /** Hình thức tuyển dụng (loại hợp đồng). */
+    public const TYPES = [
+        'full-time' => 'Toàn thời gian',
+        'part-time' => 'Bán thời gian',
+        'internship' => 'Thực tập',
+    ];
+
+    /** Mô hình làm việc (nơi làm việc), độc lập với hình thức tuyển dụng. */
+    public const WORK_MODES = [
+        'onsite' => 'Tại văn phòng',
+        'remote' => 'Từ xa',
+        'hybrid' => 'Kết hợp',
+    ];
+
+    /** Một tin chỉ được mở nhận hồ sơ tối đa bấy nhiêu ngày tính từ hôm nay (áp dụng cả khi tạo, sửa và gia hạn). */
+    public const MAX_OPEN_DAYS = 60;
+
+    /** Các trường cốt lõi bị khóa khi tin đã có ứng viên nộp hồ sơ (ứng viên đã nộp theo nội dung này). */
+    public const LOCKED_FIELDS_WHEN_HAS_APPLICANTS = ['title', 'category_id', 'location_id', 'type', 'work_mode', 'experience_level'];
+
     protected $fillable = [
         'company_id',
         'category_id',
@@ -29,6 +50,7 @@ class JobPost extends Model
         'salary_max',
         'salary_negotiable',
         'type',
+        'work_mode',
         'experience_level',
         'status',
         'rejection_note',
@@ -58,9 +80,38 @@ class JobPost extends Model
         return $query->where('deadline', '>=', now()->toDateString());
     }
 
+    /**
+     * Tin hiển thị công khai: đã duyệt, còn hạn, doanh nghiệp đã xác thực và tài khoản nhà tuyển dụng không bị khóa.
+     */
     public function scopeActive(Builder $query): Builder
     {
-        return $query->approved()->notExpired();
+        return $query->approved()->notExpired()->whereHas('company', function (Builder $company): void {
+            $company->where('is_verified', true)
+                ->whereHas('user', fn (Builder $user) => $user->where('is_active', true));
+        });
+    }
+
+    public function isPubliclyVisible(): bool
+    {
+        $this->loadMissing('company.user');
+
+        return $this->status === 'approved'
+            && ! $this->is_expired
+            && $this->company?->is_verified
+            && $this->company->user?->is_active;
+    }
+
+    public static function maxDeadline(): Carbon
+    {
+        return Carbon::today()->addDays(self::MAX_OPEN_DAYS);
+    }
+
+    /**
+     * Tin đã có hồ sơ còn hiệu lực (không tính hồ sơ đã rút).
+     */
+    public function hasActiveApplicants(): bool
+    {
+        return $this->applications()->where('status', '!=', ApplicationStatus::Withdrawn->value)->exists();
     }
 
     // Relationships
@@ -92,13 +143,12 @@ class JobPost extends Model
     // Accessors
     public function getTypeLabelAttribute(): string
     {
-        return [
-            'full-time' => 'Toàn thời gian',
-            'part-time' => 'Bán thời gian',
-            'remote' => 'Từ xa',
-            'internship' => 'Thực tập',
-            'hybrid' => 'Kết hợp',
-        ][$this->type] ?? (string) $this->type;
+        return self::TYPES[$this->type] ?? self::WORK_MODES[$this->type] ?? (string) $this->type;
+    }
+
+    public function getWorkModeLabelAttribute(): string
+    {
+        return self::WORK_MODES[$this->work_mode ?? 'onsite'] ?? (string) $this->work_mode;
     }
 
     public function getSalaryTextAttribute(): string

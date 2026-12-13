@@ -11,7 +11,7 @@ class CompanyController extends Controller
 {
     public function index(Request $request): View
     {
-        $query = Company::withCount(['jobPosts as active_jobs_count' => function ($q): void {
+        $query = Company::visible()->withCount(['jobPosts as active_jobs_count' => function ($q): void {
             $q->active();
         }]);
 
@@ -51,12 +51,15 @@ class CompanyController extends Controller
 
     public function show(string $slug): View
     {
-        $company = Company::where('slug', $slug)
-            ->when(ctype_digit($slug), fn ($q) => $q->orWhere('id', (int) $slug))
+        // Doanh nghiệp có tài khoản bị khóa không hiển thị công khai.
+        $company = Company::visible()
+            ->where(function ($q) use ($slug): void {
+                $q->where('slug', $slug)->when(ctype_digit($slug), fn ($q) => $q->orWhere('id', (int) $slug));
+            })
             ->firstOrFail();
 
         $jobs = $company->jobPosts()
-            ->with(['company', 'category', 'location', 'skills'])
+            ->with(['company.user', 'category', 'location', 'skills'])
             ->active()
             ->latest()
             ->paginate(9);

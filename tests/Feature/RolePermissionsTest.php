@@ -26,6 +26,7 @@ class RolePermissionsTest extends TestCase
     {
         parent::setUp();
         Storage::fake('public');
+        Storage::fake('local');
         $this->seed(DatabaseSeeder::class);
         $this->admin = User::where('role', 'admin')->firstOrFail();
         $this->candidate = User::where('email', 'ungvien@jobconnect.vn')->firstOrFail();

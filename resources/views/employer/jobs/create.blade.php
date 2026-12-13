@@ -60,17 +60,26 @@
         </div>
 
         <!-- Hình thức & Cấp bậc -->
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px;">
+        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; margin-bottom: 20px;">
           <div>
             <label for="type" style="display: block; font-weight: 600; font-size: 0.9rem; color: var(--text-main); margin-bottom: 8px;">
               Hình thức làm việc <span style="color: #ef4444;">*</span>
             </label>
             <select name="type" id="type" required style="width: 100%; padding: 12px 16px; border: 1px solid var(--border-color); border-radius: var(--radius-md); font-size: 0.92rem; outline: none; background: #ffffff;">
-              <option value="full-time" {{ old('type') === 'full-time' ? 'selected' : '' }}>Toàn thời gian (Full-time)</option>
-              <option value="part-time" {{ old('type') === 'part-time' ? 'selected' : '' }}>Bán thời gian (Part-time)</option>
-              <option value="remote" {{ old('type') === 'remote' ? 'selected' : '' }}>Từ xa (Remote)</option>
-              <option value="internship" {{ old('type') === 'internship' ? 'selected' : '' }}>Thực tập sinh (Internship)</option>
-              <option value="hybrid" {{ old('type') === 'hybrid' ? 'selected' : '' }}>Linh hoạt (Hybrid)</option>
+              @foreach(\App\Models\JobPost::TYPES as $value => $label)
+                <option value="{{ $value }}" @selected(old('type', 'full-time') === $value)>{{ $label }}</option>
+              @endforeach
+            </select>
+          </div>
+
+          <div>
+            <label for="work_mode" style="display: block; font-weight: 600; font-size: 0.9rem; color: var(--text-main); margin-bottom: 8px;">
+              Mô hình làm việc <span style="color: #ef4444;">*</span>
+            </label>
+            <select name="work_mode" id="work_mode" required style="width: 100%; padding: 12px 16px; border: 1px solid var(--border-color); border-radius: var(--radius-md); font-size: 0.92rem; outline: none; background: #ffffff;">
+              @foreach(\App\Models\JobPost::WORK_MODES as $value => $label)
+                <option value="{{ $value }}" @selected(old('work_mode', 'onsite') === $value)>{{ $label }}</option>
+              @endforeach
             </select>
           </div>
 
@@ -117,7 +126,7 @@
               <label for="deadline" style="display: block; font-weight: 600; font-size: 0.85rem; color: var(--text-main); margin-bottom: 6px;">
                 Hạn chót nộp hồ sơ <span style="color: #ef4444;">*</span>
               </label>
-              <input type="date" name="deadline" id="deadline" value="{{ old('deadline', now()->addDays(30)->toDateString()) }}" required
+              <input type="date" name="deadline" id="deadline" min="{{ now()->toDateString() }}" max="{{ \App\Models\JobPost::maxDeadline()->toDateString() }}" value="{{ old('deadline', now()->addDays(30)->toDateString()) }}" required
                      style="width: 100%; padding: 10px 14px; border: 1px solid var(--border-color); border-radius: var(--radius-md); font-size: 0.92rem; outline: none; background: #ffffff;">
             </div>
           </div>

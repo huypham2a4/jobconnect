@@ -24,6 +24,7 @@ class ExpandedDemoSeederTest extends TestCase
     {
         parent::setUp();
         Storage::fake('public');
+        Storage::fake('local');
         $this->seed(DatabaseSeeder::class);
     }
 
@@ -35,11 +36,13 @@ class ExpandedDemoSeederTest extends TestCase
         $this->assertDatabaseCount('companies', 25);
         $this->assertDatabaseCount('job_posts', 127);
         $this->assertDatabaseCount('cvs', 52);
-        $this->assertDatabaseCount('applications', 165);
-        $this->assertDatabaseCount('interviews', 28);
-        $this->assertDatabaseCount('saved_jobs', 104);
-        $this->assertSame(103, JobPost::active()->count());
-        $this->assertSame(5, JobPost::distinct()->count('type'));
+        $this->assertDatabaseCount('applications', 137);
+        $this->assertDatabaseCount('interviews', 20);
+        $this->assertDatabaseCount('saved_jobs', 83);
+        $this->assertSame(84, JobPost::active()->count());
+        $this->assertSame(3, JobPost::distinct()->count('type'));
+        $this->assertSame(3, JobPost::distinct()->count('work_mode'));
+        $this->assertSame(0, JobPost::active()->whereHas('company', fn ($q) => $q->where('is_verified', false))->count());
         $this->assertSame(7, JobPost::distinct()->count('experience_level'));
         $this->assertSame(6, Application::distinct()->count('status'));
         foreach (Category::all() as $category) {
@@ -48,8 +51,8 @@ class ExpandedDemoSeederTest extends TestCase
 
         $this->assertSame(0, DB::table('applications')->join('cvs', 'cvs.id', '=', 'applications.cv_id')->whereColumn('applications.user_id', '!=', 'cvs.user_id')->count());
         foreach (Cv::where('file_path', 'like', 'cvs/demo-expanded/%')->get() as $cv) {
-            Storage::disk('public')->assertExists($cv->file_path);
-            $this->assertStringStartsWith('%PDF-', Storage::disk('public')->get($cv->file_path));
+            Storage::disk('local')->assertExists($cv->file_path);
+            $this->assertStringStartsWith('%PDF-', Storage::disk('local')->get($cv->file_path));
         }
         $this->assertTrue(Hash::check('password', User::where('email', 'ungvien01@demo.jobconnect.test')->firstOrFail()->password));
         $this->assertSame(0, Application::join('job_posts', 'job_posts.id', '=', 'applications.job_post_id')->where('job_posts.slug', 'like', 'demo-extended-%')->whereColumn('applications.applied_at', '<', 'job_posts.created_at')->count());
@@ -69,10 +72,10 @@ class ExpandedDemoSeederTest extends TestCase
         $candidate->skills()->detach();
         $cv = $candidate->primaryCv;
         $cv->update(['title' => 'CV đã đổi tên']);
-        $customFile = Storage::disk('public')->get($cv->file_path)."\n% USER UPLOAD";
-        Storage::disk('public')->put($cv->file_path, $customFile);
+        $customFile = Storage::disk('local')->get($cv->file_path)."\n% USER UPLOAD";
+        Storage::disk('local')->put($cv->file_path, $customFile);
         $missingCv = Cv::where('file_path', 'cvs/demo-expanded/candidate-02.pdf')->firstOrFail();
-        Storage::disk('public')->delete($missingCv->file_path);
+        Storage::disk('local')->delete($missingCv->file_path);
         $application = Application::where('user_id', $candidate->id)->firstOrFail();
         $application->update(['status' => 'accepted']);
         $interview = Interview::whereHas('application.user', fn ($query) => $query->where('email', 'like', '%@demo.jobconnect.test'))->firstOrFail();
@@ -92,8 +95,8 @@ class ExpandedDemoSeederTest extends TestCase
         $this->assertFalse($candidate->fresh()->is_active);
         $this->assertTrue(Hash::check('changed-password', $candidate->fresh()->password));
         $this->assertSame('CV đã đổi tên', $cv->fresh()->title);
-        $this->assertSame($customFile, Storage::disk('public')->get($cv->file_path));
-        Storage::disk('public')->assertExists($missingCv->file_path);
+        $this->assertSame($customFile, Storage::disk('local')->get($cv->file_path));
+        Storage::disk('local')->assertExists($missingCv->file_path);
         $this->assertSame('accepted', $application->fresh()->status);
         $this->assertSame('Lịch đã được cập nhật thủ công', $interview->fresh()->note);
         foreach ($before as $table => $hashes) {
@@ -104,7 +107,7 @@ class ExpandedDemoSeederTest extends TestCase
     public function test_expanded_data_renders_search_pagination_and_role_dashboards(): void
     {
         $this->seed(ExpandedDemoSeeder::class);
-        $this->get('/')->assertOk()->assertSee('103');
+        $this->get('/')->assertOk()->assertSee('84');
         $this->get('/jobs?page=2')->assertOk()->assertViewHas('jobs', fn ($jobs): bool => $jobs->currentPage() === 2 && $jobs->count() === 9);
         foreach (Category::all() as $category) {
             $this->get('/jobs?category='.$category->slug)->assertOk()->assertViewHas('jobs', fn ($jobs): bool => $jobs->total() > 0);

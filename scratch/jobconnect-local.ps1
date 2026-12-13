@@ -9,6 +9,7 @@ $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $runtimeDir = Join-Path $projectRoot 'storage\app\jobconnect-local'
 $statePath = Join-Path $runtimeDir 'server.json'
+$reverbStatePath = Join-Path $runtimeDir 'reverb.json'
 
 function Test-LocalPort([int]$Port) {
     $client = New-Object System.Net.Sockets.TcpClient
@@ -22,10 +23,10 @@ function Test-LocalPort([int]$Port) {
     }
 }
 
-function Get-SavedServer {
-    if (-not (Test-Path -LiteralPath $statePath)) { return $null }
+function Get-SavedServer([string]$Path = $statePath) {
+    if (-not (Test-Path -LiteralPath $Path)) { return $null }
     try {
-        $state = Get-Content -LiteralPath $statePath -Raw | ConvertFrom-Json
+        $state = Get-Content -LiteralPath $Path -Raw | ConvertFrom-Json
         $server = Get-Process -Id $state.pid -ErrorAction Stop
         if ($server.Path -eq $state.php -and
             $server.StartTime.ToUniversalTime().Ticks.ToString() -eq $state.started -and
@@ -76,6 +77,12 @@ try {
             Write-Host 'Web JobConnect hien khong chay bang nut nay.'
         }
         if (Test-Path -LiteralPath $statePath) { Remove-Item -LiteralPath $statePath }
+        $savedReverb = Get-SavedServer $reverbStatePath
+        if ($null -ne $savedReverb) {
+            Stop-Process -Id $savedReverb.Process.Id -ErrorAction Stop
+            Write-Host 'Da dung may chu thong bao realtime (Reverb).' -ForegroundColor Green
+        }
+        if (Test-Path -LiteralPath $reverbStatePath) { Remove-Item -LiteralPath $reverbStatePath }
         Write-Host 'Laragon va MySQL van giu nguyen de cac bai lab khac su dung.'
         exit 0
     }
@@ -201,6 +208,33 @@ try {
         Start-Sleep -Milliseconds 500
     }
     if (-not $webReady) { throw ('Web chua tra ve trang chu thanh cong. Xem storage\logs\laravel.log va ' + $runtimeDir + '\web-error.log') }
+
+    # May chu WebSocket (Laravel Reverb) cho thong bao realtime. Khong bat duoc thi web van chay, chi can F5 de thay thong bao.
+    if ((Read-LocalEnv 'BROADCAST_CONNECTION' 'log') -eq 'reverb' -and (Read-LocalEnv 'REVERB_APP_KEY' '')) {
+        $reverbPort = [int](Read-LocalEnv 'REVERB_SERVER_PORT' (Read-LocalEnv 'REVERB_PORT' '6001'))
+        if ($null -eq (Get-SavedServer $reverbStatePath)) {
+            if (Test-LocalPort $reverbPort) {
+                Write-Host ('Canh bao: cong ' + $reverbPort + ' dang bi chuong trinh khac dung, thong bao realtime co the khong chay.') -ForegroundColor Yellow
+            } else {
+                $reverb = Start-Process -FilePath $script:php -ArgumentList @('artisan', 'reverb:start', ('--port=' + $reverbPort)) `
+                    -WorkingDirectory $projectRoot -WindowStyle Hidden -PassThru `
+                    -RedirectStandardOutput (Join-Path $runtimeDir 'reverb-output.log') `
+                    -RedirectStandardError (Join-Path $runtimeDir 'reverb-error.log')
+                $reverbState = @{ pid = $reverb.Id; started = $reverb.StartTime.ToUniversalTime().Ticks.ToString(); php = $script:php; project = $projectRoot; url = ('ws://127.0.0.1:' + $reverbPort) }
+                [IO.File]::WriteAllText($reverbStatePath, ($reverbState | ConvertTo-Json), (New-Object Text.UTF8Encoding($false)))
+            }
+        }
+        $reverbReady = $false
+        for ($attempt = 0; $attempt -lt 20; $attempt++) {
+            if (Test-LocalPort $reverbPort) { $reverbReady = $true; break }
+            Start-Sleep -Milliseconds 500
+        }
+        if ($reverbReady) {
+            Write-Host ('THONG BAO REALTIME: dang chay o cong ' + $reverbPort) -ForegroundColor Green
+        } else {
+            Write-Host ('Canh bao: Reverb chua chay, thong bao chi hien khi tai lai trang. Xem ' + $runtimeDir + '\reverb-error.log') -ForegroundColor Yellow
+        }
+    }
     Write-Host ('DA CHAY: ' + $url) -ForegroundColor Green
     Write-Host 'Tai khoan demo (mat khau: password):'
     Write-Host '  Admin: admin@jobconnect.vn'

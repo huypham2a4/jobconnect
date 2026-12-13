@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -14,6 +15,7 @@ class Company extends Model
     protected $fillable = [
         'user_id',
         'name',
+        'tax_code',
         'slug',
         'logo',
         'website',
@@ -29,6 +31,19 @@ class Company extends Model
         return [
             'is_verified' => 'boolean',
         ];
+    }
+
+    /**
+     * Mã số thuế doanh nghiệp: 10 số, chi nhánh thêm hậu tố -001.
+     */
+    public const TAX_CODE_PATTERN = '/^\d{10}(-\d{3})?$/';
+
+    /**
+     * Doanh nghiệp được hiển thị công khai: tài khoản nhà tuyển dụng không bị khóa.
+     */
+    public function scopeVisible(Builder $query): Builder
+    {
+        return $query->whereHas('user', fn (Builder $user) => $user->where('is_active', true));
     }
 
     public function user(): BelongsTo

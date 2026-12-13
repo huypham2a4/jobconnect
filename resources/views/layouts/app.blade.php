@@ -92,7 +92,7 @@
     @if(request()->is('candidate/*','employer/*','admin/*'))
       <div class="workspace-bar"><nav class="container" aria-label="Chức năng tài khoản">
         @foreach($accountLinks as $name => $link)
-          @if($canRoute($name))<a class="{{ request()->routeIs($name) ? 'active' : '' }}" href="{{ route($name) }}">{{ $link['short'] }}</a>@endif
+          @if($canRoute($name))<a class="{{ request()->routeIs($name, $name.'.*') ? 'active' : '' }}" href="{{ route($name) }}">{{ $link['short'] }}</a>@endif
         @endforeach
       </nav></div>
     @endif
@@ -109,6 +109,26 @@
   </footer>
   <div id="app-toast" class="app-toast" role="status" aria-live="polite"></div>
   <script src="{{ asset('js/jobconnect.js') }}?v={{ filemtime(public_path('js/jobconnect.js')) }}"></script>
+  @auth
+    @if(config('broadcasting.default') === 'reverb' && config('broadcasting.connections.reverb.key'))
+      @php
+        $realtimeConfig = [
+            'key' => config('broadcasting.connections.reverb.key'),
+            'port' => (int) config('broadcasting.connections.reverb.options.port'),
+            'scheme' => config('broadcasting.connections.reverb.options.scheme'),
+            'authEndpoint' => url('/broadcasting/auth'),
+            'userId' => auth()->id(),
+        ];
+      @endphp
+      <script>
+        window.JobConnectRealtime = @json($realtimeConfig);
+        window.JobConnectRealtime.host = window.location.hostname;
+      </script>
+      <script src="{{ asset('vendor/realtime/pusher.min.js') }}"></script>
+      <script src="{{ asset('vendor/realtime/echo.iife.js') }}"></script>
+      <script src="{{ asset('js/realtime.js') }}?v={{ filemtime(public_path('js/realtime.js')) }}"></script>
+    @endif
+  @endauth
   @yield('scripts')
 </body>
 </html>

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\ApplicationStatus;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -47,41 +48,70 @@ class Application extends Model
         return $this->hasOne(Interview::class);
     }
 
-    // Rules
-    public function canWithdraw(): bool
+    /** Mỗi ứng viên được nộp tối đa bấy nhiêu lần cho một tin (rút hồ sơ rồi nộp lại tính là một lần nữa). */
+    public const MAX_SUBMISSIONS_PER_JOB = 2;
+
+    /**
+     * Trạng thái hiện tại dưới dạng Enum (cột status vẫn lưu chuỗi trong database).
+     */
+    public function statusEnum(): ?ApplicationStatus
     {
-        return $this->status === 'submitted';
+        return ApplicationStatus::tryFrom((string) $this->status);
     }
 
+    public function isFinal(): bool
+    {
+        return $this->statusEnum()?->isFinal() ?? false;
+    }
+
+    public function canTransitionTo(string $status): bool
+    {
+        $current = $this->statusEnum();
+        $target = ApplicationStatus::tryFrom($status);
+
+        if (! $current || ! $target || $current->isFinal()) {
+            return false;
+        }
+
+        return $target->step() > $current->step();
+    }
+
+    /**
+     * Các trạng thái nhà tuyển dụng có thể chọn từ trạng thái hiện tại (mời phỏng vấn phải đi qua form xếp lịch).
+     *
+     * @return array<int, string>
+     */
+    public function nextStatusesForEmployer(): array
+    {
+        return array_values(array_filter(
+            [ApplicationStatus::Viewed->value, ApplicationStatus::Accepted->value, ApplicationStatus::Rejected->value],
+            fn (string $status): bool => $this->canTransitionTo($status)
+        ));
+    }
+
+    /**
+     * Chỉ được rút khi nhà tuyển dụng chưa xem hồ sơ.
+     */
+    public function canWithdraw(): bool
+    {
+        return $this->statusEnum() === ApplicationStatus::Submitted;
+    }
+
+    /**
+     * Ẩn SĐT/Email ứng viên cho đến khi nhà tuyển dụng xử lý hồ sơ.
+     */
     public function isContactVisible(): bool
     {
-        // Ẩn SĐT/Email ứng viên cho đến khi nhà tuyển dụng xử lý hồ sơ (khác submitted)
-        return in_array($this->status, ['viewed', 'interview', 'accepted']);
+        return $this->statusEnum()?->isContactVisible() ?? false;
     }
 
     public function getStatusLabelAttribute(): string
     {
-        return match ($this->status) {
-            'submitted' => 'Đã nộp hồ sơ',
-            'viewed' => 'NTD đã xem',
-            'interview' => 'Mời phỏng vấn',
-            'accepted' => 'Đã trúng tuyển',
-            'rejected' => 'Chưa phù hợp',
-            'withdrawn' => 'Đã rút hồ sơ',
-            default => $this->status,
-        };
+        return $this->statusEnum()?->label() ?? (string) $this->status;
     }
 
     public function getStatusColorAttribute(): string
     {
-        return match ($this->status) {
-            'submitted' => 'badge-blue',
-            'viewed' => 'badge-purple',
-            'interview' => 'badge-amber',
-            'accepted' => 'badge-emerald',
-            'rejected' => 'badge-rose',
-            'withdrawn' => 'badge-gray',
-            default => 'badge-gray',
-        };
+        return $this->statusEnum()?->color() ?? 'badge-gray';
     }
 }

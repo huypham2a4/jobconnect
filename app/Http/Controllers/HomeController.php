@@ -17,7 +17,7 @@ class HomeController extends Controller
         // Thống kê thật từ Database
         $stats = [
             'jobs_count' => number_format(JobPost::active()->count()),
-            'companies_count' => number_format(Company::count()),
+            'companies_count' => number_format(Company::visible()->where('is_verified', true)->count()),
             'resumes_count' => number_format(User::where('role', 'candidate')->count()),
         ];
 
@@ -38,8 +38,10 @@ class HomeController extends Controller
         });
 
         // Việc làm nổi bật (kèm quan hệ company, category, location, skills)
+        // Tin Admin gắn "Nổi bật" được ưu tiên, sau đó tới tin mới nhất.
         $jobsFromDb = JobPost::with(['company', 'category', 'location', 'skills'])
             ->active()
+            ->orderByDesc('is_featured')
             ->latest()
             ->take(6)
             ->get();
@@ -60,7 +62,8 @@ class HomeController extends Controller
                 'color' => $colors[$index % count($colors)],
                 'location' => $job->location ? $job->location->name : 'Toàn quốc',
                 'salary' => $job->salary_text,
-                'type' => ucfirst($job->type),
+                'type' => $job->type_label,
+                'work_mode' => $job->work_mode_label,
                 'tags' => $job->skills->pluck('name')->toArray(),
                 'deadline' => $job->days_left_text,
                 'category' => $job->category ? $job->category->slug : 'all',
@@ -69,7 +72,7 @@ class HomeController extends Controller
         });
 
         // Top nhà tuyển dụng hàng đầu
-        $companiesFromDb = Company::withCount(['jobPosts' => function ($q) {
+        $companiesFromDb = Company::visible()->withCount(['jobPosts' => function ($q) {
             $q->active();
         }])
             ->orderByDesc('job_posts_count')

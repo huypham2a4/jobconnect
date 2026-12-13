@@ -15,8 +15,8 @@ class DemoCvSeeder extends Seeder
     {
         foreach (['sample_cv_nguyen_van_an.pdf', 'sample_cv_bich_ngoc.pdf'] as $filename) {
             $path = 'cvs/'.$filename;
-            if (Cv::where('file_path', $path)->exists() && Storage::disk('public')->missing($path)) {
-                Storage::disk('public')->put($path, file_get_contents(database_path('seeders/fixtures/'.$filename)));
+            if (Cv::where('file_path', $path)->exists() && Storage::disk(Cv::DISK)->missing($path)) {
+                Storage::disk(Cv::DISK)->put($path, file_get_contents(database_path('seeders/fixtures/'.$filename)));
             }
         }
     }

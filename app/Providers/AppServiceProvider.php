@@ -6,9 +6,11 @@ use App\Models\RolePermission;
 use App\Models\UserNotification;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Validation\Rules\Password;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -26,6 +28,12 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Paginator::defaultView('components.pagination');
+
+        // Tham số {id} trên mọi route chỉ nhận số: /jobs/abc trả về 404 thay vì lỗi.
+        Route::pattern('id', '[0-9]+');
+
+        // Mật khẩu tối thiểu 8 ký tự, có cả chữ và số (dùng chung cho đăng ký, đặt lại và đổi mật khẩu).
+        Password::defaults(fn (): Password => Password::min(8)->letters()->numbers());
 
         View::composer('layouts.app', function ($view): void {
             $user = Auth::user();

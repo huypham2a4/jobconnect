@@ -19,6 +19,10 @@
             </h2>
             @if($company->is_verified)
               <i class="fa-solid fa-circle-check" style="color: #0284c7;" title="Doanh nghiệp đã xác thực"></i>
+            @else
+              <a href="{{ route('employer.company') }}" style="font-size: 0.8rem; font-weight: 600; color: #b45309; background: #fffbeb; border: 1px solid #fde68a; padding: 2px 10px; border-radius: 999px; text-decoration: none;">
+                <i class="fa-solid fa-triangle-exclamation"></i> Chưa xác thực: {{ $company->tax_code ? 'chờ Admin kiểm tra mã số thuế' : 'cập nhật mã số thuế để tin được duyệt' }}
+              </a>
             @endif
           </div>
           <p style="color: var(--text-muted); font-size: 0.9rem; margin: 4px 0 0;">

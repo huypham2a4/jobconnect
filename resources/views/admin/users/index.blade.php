@@ -62,6 +62,7 @@
                       @if($u->company->is_verified)
                         <i class="fa-solid fa-circle-check verified-badge" title="Doanh nghiệp đã xác thực"></i>
                       @endif
+                      · MST: {{ $u->company->tax_code ?: 'chưa cung cấp' }}
                     @endif
                   </span>
                 </td>
@@ -108,7 +109,7 @@
                   @if($u->isEmployer() && $u->company)
                     <form action="{{ route('admin.users.verify-company', $u->company->id) }}" method="POST" style="display: inline; margin-right: 6px;">
                       @csrf
-                      <button type="submit" class="btn-login" style="padding: 6px 10px; font-size: 0.8rem; border: 1px solid var(--border-color); color: {{ $u->company->is_verified ? '#64748b' : '#0284c7' }};">
+                      <button type="submit" class="btn-login" @disabled(! $u->company->is_verified && ! $u->company->tax_code) title="{{ ! $u->company->is_verified && ! $u->company->tax_code ? 'Doanh nghiệp chưa cung cấp mã số thuế' : '' }}" style="padding: 6px 10px; font-size: 0.8rem; border: 1px solid var(--border-color); color: {{ $u->company->is_verified ? '#64748b' : '#0284c7' }};">
                         <i class="fa-solid fa-circle-check"></i> {{ $u->company->is_verified ? 'Bỏ xác thực' : 'Xác thực DN' }}
                       </button>
                     </form>

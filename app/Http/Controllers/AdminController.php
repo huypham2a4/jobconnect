@@ -81,7 +81,7 @@ class AdminController extends Controller
             'total_users' => User::count(),
             'candidates_count' => User::where('role', 'candidate')->count(),
             'employers_count' => User::where('role', 'employer')->count(),
-            'active_jobs' => JobPost::approved()->notExpired()->count(),
+            'active_jobs' => JobPost::active()->count(),
             'pending_jobs' => JobPost::where('status', 'pending')->count(),
             'total_applications' => Application::count(),
         ];
@@ -120,8 +120,7 @@ class AdminController extends Controller
 
         // 6. Top 5 tin có lượt xem cao nhất
         $topViewedJobs = JobPost::with('company')
-            ->approved()
-            ->notExpired()
+            ->active()
             ->orderByDesc('views_count')
             ->take(5)
             ->get();
@@ -134,7 +133,7 @@ class AdminController extends Controller
      */
     public function jobs(Request $request)
     {
-        $query = JobPost::with(['company', 'category', 'location'])->withCount('applications');
+        $query = JobPost::with(['company.user', 'category', 'location'])->withCount('applications');
 
         if ($request->filled('status')) {
             $query->where('status', $request->status);
@@ -160,11 +159,17 @@ class AdminController extends Controller
      */
     public function approveJob($id)
     {
-        $job = JobPost::with('company')->findOrFail($id);
-
+        $job = JobPost::with('company.user')->findOrFail($id);
         // Tin đã đóng là do nhà tuyển dụng chủ động ngừng tuyển; Admin không tự mở lại.
         if (! in_array($job->status, ['pending', 'rejected'], true)) {
             return back()->with('error', 'Chỉ duyệt được tin đang chờ duyệt hoặc đã từ chối trước đó.');
+        }
+        // Chỉ doanh nghiệp đã xác thực (có mã số thuế) và tài khoản đang hoạt động mới được đăng tin công khai.
+        if (! $job->company?->is_verified) {
+            return back()->with('error', 'Doanh nghiệp "'.($job->company?->name ?? '').'" chưa được xác thực. Hãy kiểm tra mã số thuế và xác thực doanh nghiệp trước khi duyệt tin.');
+        }
+        if (! $job->company->user?->is_active) {
+            return back()->with('error', 'Tài khoản nhà tuyển dụng của tin này đang bị khóa, không thể duyệt tin.');
         }
 
         $job->update([
@@ -230,6 +235,22 @@ class AdminController extends Controller
     }
 
     /**
+     * Bật/tắt gắn "Nổi bật" cho tin đã duyệt (tin nổi bật được ưu tiên trên trang chủ và danh sách việc làm).
+     */
+    public function toggleFeatured($id)
+    {
+        $job = JobPost::findOrFail($id);
+
+        if (! $job->is_featured && $job->status !== 'approved') {
+            return back()->with('error', 'Chỉ gắn nổi bật cho tin đã được duyệt.');
+        }
+
+        $job->update(['is_featured' => ! $job->is_featured]);
+
+        return back()->with('success', ($job->is_featured ? 'Đã gắn nổi bật cho tin: ' : 'Đã bỏ nổi bật tin: ').$job->title);
+    }
+
+    /**
      * Quản lý người dùng
      */
     public function users(Request $request)
@@ -278,11 +299,27 @@ class AdminController extends Controller
     public function toggleCompanyVerify($id)
     {
         $company = Company::findOrFail($id);
-        $company->update(['is_verified' => ! $company->is_verified]);
 
+        if (! $company->is_verified && ! $company->tax_code) {
+            return back()->with('error', "Doanh nghiệp {$company->name} chưa cung cấp mã số thuế nên chưa thể xác thực.");
+        }
+
+        $company->update(['is_verified' => ! $company->is_verified]);
         $statusText = $company->is_verified ? 'Xác thực' : 'Hủy xác thực';
 
-        return back()->with('success', "Đã {$statusText} doanh nghiệp {$company->name}.");
+        UserNotification::notifyUser(
+            $company->user_id,
+            $company->is_verified ? 'company_verified' : 'company_unverified',
+            $company->is_verified ? 'Doanh nghiệp đã được xác thực' : 'Doanh nghiệp bị hủy xác thực',
+            $company->is_verified
+                ? "Doanh nghiệp {$company->name} đã được xác thực. Tin tuyển dụng của bạn có thể được duyệt và hiển thị công khai."
+                : "Doanh nghiệp {$company->name} đã bị hủy xác thực. Các tin tuyển dụng tạm thời không hiển thị công khai.",
+            route('employer.company')
+        );
+
+        $suffix = $company->is_verified ? '' : ' Các tin của doanh nghiệp này tạm ẩn khỏi trang công khai.';
+
+        return back()->with('success', "Đã {$statusText} doanh nghiệp {$company->name}.".$suffix);
     }
 
     /**

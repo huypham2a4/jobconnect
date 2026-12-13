@@ -4,15 +4,11 @@ namespace Tests\Feature;
 
 use App\Models\Application;
 use App\Models\Category;
-use App\Models\Company;
 use App\Models\JobPost;
-use App\Models\RolePermission;
-use App\Models\Skill;
 use App\Models\User;
 use App\Models\UserNotification;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -33,6 +29,7 @@ class UpgradedFeaturesTest extends TestCase
     {
         parent::setUp();
         Storage::fake('public');
+        Storage::fake('local');
         $this->seed(DatabaseSeeder::class);
         $this->candidate = User::where('email', 'ungvien@jobconnect.vn')->firstOrFail();
         $this->employer = User::where('email', 'fpt@jobconnect.vn')->firstOrFail();

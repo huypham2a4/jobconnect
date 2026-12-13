@@ -29,6 +29,23 @@
                  style="width: 100%; padding: 12px 16px; border: 1px solid var(--border-color); border-radius: var(--radius-md); font-size: 0.95rem; outline: none;">
         </div>
 
+        <div style="margin-bottom: 20px;">
+          <label for="tax_code" style="display: block; font-weight: 600; font-size: 0.9rem; color: var(--text-main); margin-bottom: 8px;">
+            Mã số thuế
+            @if($company->is_verified)
+              <span style="color: #0284c7; font-weight: 600; font-size: 0.82rem;"><i class="fa-solid fa-circle-check"></i> Đã xác thực</span>
+            @else
+              <span style="color: #d97706; font-weight: 600; font-size: 0.82rem;"><i class="fa-solid fa-hourglass-half"></i> Chưa xác thực</span>
+            @endif
+          </label>
+          <input type="text" name="tax_code" id="tax_code" value="{{ old('tax_code', $company->tax_code) }}" placeholder="VD: 0312345678 hoặc 0312345678-001" maxlength="20"
+                 style="width: 100%; padding: 12px 16px; border: 1px solid var(--border-color); border-radius: var(--radius-md); font-size: 0.95rem; outline: none;">
+          <small style="display: block; margin-top: 6px; color: var(--text-muted); font-size: 0.8rem;">
+            Admin dùng mã số thuế để xác thực doanh nghiệp. Tin tuyển dụng chỉ được duyệt và hiển thị khi doanh nghiệp đã xác thực.
+            @if($company->is_verified) Đổi tên công ty hoặc mã số thuế sẽ phải xác thực lại. @endif
+          </small>
+        </div>
+
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px;">
           <div>
             <label for="city" style="display: block; font-weight: 600; font-size: 0.9rem; color: var(--text-main); margin-bottom: 8px;">

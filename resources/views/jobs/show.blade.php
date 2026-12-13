@@ -40,15 +40,24 @@
 
       <div style="display: flex; gap: 12px; align-items: center;">
         <x-save-job :job-id="$job->id" :saved="in_array($job->id, $savedJobIds)" />
-        @if($job->status !== 'approved' || $job->is_expired)
-          <span class="preview-status">Bản xem trước · {{ $job->status === 'pending' ? 'Chờ Admin duyệt' : 'Tin chưa công khai' }}</span>
+        @if(! $isPublic)
+          <span class="preview-status">Bản xem trước · {{ match(true) {
+            $job->status === 'pending' => 'Chờ Admin duyệt',
+            $job->status === 'approved' && ! $job->company?->is_verified => 'Doanh nghiệp chưa xác thực',
+            $job->status === 'approved' && $job->is_expired => 'Đã hết hạn nộp',
+            default => 'Tin chưa công khai',
+          } }}</span>
         @elseif($hasApplied)
           <div style="padding: 10px 20px; background: rgba(16, 185, 129, 0.2); border: 1px solid #10b981; border-radius: var(--radius-md); color: #34d399; font-weight: 600; display: inline-flex; align-items: center; gap: 8px;">
             <i class="fa-solid fa-circle-check"></i> Bạn đã ứng tuyển vị trí này
           </div>
+        @elseif($submissionCount >= $maxSubmissions)
+          <div style="padding: 10px 20px; background: rgba(148, 163, 184, 0.2); border: 1px solid #94a3b8; border-radius: var(--radius-md); color: #e2e8f0; font-weight: 600; display: inline-flex; align-items: center; gap: 8px;">
+            <i class="fa-solid fa-ban"></i> Đã dùng hết {{ $maxSubmissions }} lượt nộp cho tin này
+          </div>
         @else
           <button type="button" onclick="openApplyModal()" class="btn-search" style="padding: 12px 28px; font-size: 1rem; border-radius: var(--radius-md);">
-            <i class="fa-solid fa-paper-plane" style="margin-right: 6px;"></i> Ứng tuyển ngay
+            <i class="fa-solid fa-paper-plane" style="margin-right: 6px;"></i> {{ $submissionCount > 0 ? 'Nộp lại hồ sơ' : 'Ứng tuyển ngay' }}
           </button>
         @endif
       </div>
@@ -80,8 +89,8 @@
               <i class="fa-solid fa-briefcase"></i>
             </div>
             <div>
-              <span style="font-size: 0.8rem; color: var(--text-muted); display: block;">Hình thức làm việc</span>
-              <strong style="color: var(--text-main); font-size: 1rem;">{{ $job->type_label }}</strong>
+              <span style="font-size: 0.8rem; color: var(--text-muted); display: block;">Hình thức · Mô hình</span>
+              <strong style="color: var(--text-main); font-size: 1rem;">{{ $job->type_label }} · {{ $job->work_mode_label }}</strong>
             </div>
           </div>
 
@@ -138,13 +147,19 @@
               <div class="skill-match-head">
                 <div>
                   <span class="eyebrow" style="margin-bottom:4px;">PHÂN TÍCH HỒ SƠ CỦA BẠN</span>
-                  <h4>Độ phù hợp kỹ năng: <strong>{{ $matchAnalysis['score'] }}%</strong></h4>
+                  @if($matchAnalysis['score'] !== null)
+                    <h4>Độ phù hợp kỹ năng: <strong>{{ $matchAnalysis['score'] }}%</strong></h4>
+                  @else
+                    <h4>Nhà tuyển dụng chưa nêu kỹ năng bắt buộc</h4>
+                  @endif
                 </div>
                 <span class="match-badge {{ $matchAnalysis['tier_class'] }}">{{ $matchAnalysis['tier'] }}</span>
               </div>
-              <div class="match-progress-track">
-                <div class="match-progress-bar" style="width: {{ $matchAnalysis['score'] }}%"></div>
-              </div>
+              @if($matchAnalysis['score'] !== null)
+                <div class="match-progress-track">
+                  <div class="match-progress-bar" style="width: {{ $matchAnalysis['score'] }}%"></div>
+                </div>
+              @endif
               @if($matchAnalysis['total_required'] > 0)
                 <div class="skill-match-lists">
                   @if($matchAnalysis['matched']->isNotEmpty())
@@ -152,7 +167,7 @@
                       <small><i class="fa-solid fa-circle-check" style="color:#059669;"></i> Kỹ năng bạn đã có:</small>
                       <div class="skill-pill-row">
                         @foreach($matchAnalysis['matched'] as $ms)
-                          <span class="skill-pill is-matched">{{ $ms->name }}</span>
+                          <span class="skill-pill is-matched">{{ $ms->name }}@if($matchAnalysis['from_cv']->contains('id', $ms->id)) <i class="fa-solid fa-file-lines" title="Đọc được từ CV, chưa khai trong hồ sơ"></i>@endif</span>
                         @endforeach
                       </div>
                     </div>
@@ -169,6 +184,14 @@
                   @endif
                 </div>
               @endif
+              <p class="skill-match-source" style="font-size: 0.82rem; color: var(--text-muted); margin: 10px 0 6px;">
+                <i class="fa-solid fa-circle-info"></i>
+                Tính theo kỹ năng trong hồ sơ của bạn
+                @if($matchAnalysis['cv_title'])
+                  và kỹ năng đọc được từ CV mặc định <strong>{{ $matchAnalysis['cv_title'] }}</strong>
+                  @if($matchAnalysis['from_cv']->isNotEmpty()) (biểu tượng <i class="fa-solid fa-file-lines"></i> = chỉ có trong CV) @endif
+                @endif.
+              </p>
               <a href="{{ route('candidate.profile') }}" class="skill-match-link">Cập nhật kỹ năng trong hồ sơ <i class="fa-solid fa-arrow-right"></i></a>
             </div>
           @endif

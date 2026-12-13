@@ -24,6 +24,9 @@
       </div>
 
       <p class="moderation-note"><i class="fa-solid fa-shield-halved"></i> Tin mới hoặc nội dung chỉnh sửa cần được Admin phê duyệt trước khi hiển thị công khai.</p>
+      @if($coreFieldsLocked)
+        <p class="moderation-note" style="background:#fffbeb; border-color:#fde68a; color:#92400e;"><i class="fa-solid fa-lock"></i> Tin đã có ứng viên nộp hồ sơ nên không đổi được tiêu đề, ngành nghề, khu vực, hình thức, mô hình và cấp bậc. Bạn vẫn sửa được mô tả, yêu cầu, quyền lợi, lương và hạn nộp. Muốn tuyển vị trí khác, hãy đóng tin này và đăng tin mới.</p>
+      @endif
       <form action="{{ route('employer.jobs.update', $job->id) }}" method="POST">
         @csrf
         @method('PUT')
@@ -32,7 +35,7 @@
           <label for="title" style="display: block; font-weight: 600; font-size: 0.9rem; color: var(--text-main); margin-bottom: 8px;">
             Tiêu đề vị trí tuyển dụng <span style="color: #ef4444;">*</span>
           </label>
-          <input type="text" name="title" id="title" value="{{ old('title', $job->title) }}" required
+          <input type="text" name="title" id="title" value="{{ old('title', $job->title) }}" required @disabled($coreFieldsLocked)
                  style="width: 100%; padding: 12px 16px; border: 1px solid var(--border-color); border-radius: var(--radius-md); font-size: 0.95rem; outline: none;">
         </div>
 
@@ -41,7 +44,7 @@
             <label for="category_id" style="display: block; font-weight: 600; font-size: 0.9rem; color: var(--text-main); margin-bottom: 8px;">
               Ngành nghề <span style="color: #ef4444;">*</span>
             </label>
-            <select name="category_id" id="category_id" required style="width: 100%; padding: 12px 16px; border: 1px solid var(--border-color); border-radius: var(--radius-md); font-size: 0.92rem; outline: none; background: #ffffff;">
+            <select name="category_id" id="category_id" required @disabled($coreFieldsLocked) style="width: 100%; padding: 12px 16px; border: 1px solid var(--border-color); border-radius: var(--radius-md); font-size: 0.92rem; outline: none; background: #ffffff;">
               @foreach($categories as $cat)
                 <option value="{{ $cat->id }}" {{ old('category_id', $job->category_id) == $cat->id ? 'selected' : '' }}>{{ $cat->name }}</option>
               @endforeach
@@ -52,7 +55,7 @@
             <label for="location_id" style="display: block; font-weight: 600; font-size: 0.9rem; color: var(--text-main); margin-bottom: 8px;">
               Khu vực làm việc <span style="color: #ef4444;">*</span>
             </label>
-            <select name="location_id" id="location_id" required style="width: 100%; padding: 12px 16px; border: 1px solid var(--border-color); border-radius: var(--radius-md); font-size: 0.92rem; outline: none; background: #ffffff;">
+            <select name="location_id" id="location_id" required @disabled($coreFieldsLocked) style="width: 100%; padding: 12px 16px; border: 1px solid var(--border-color); border-radius: var(--radius-md); font-size: 0.92rem; outline: none; background: #ffffff;">
               @foreach($locations as $loc)
                 <option value="{{ $loc->id }}" {{ old('location_id', $job->location_id) == $loc->id ? 'selected' : '' }}>{{ $loc->name }}</option>
               @endforeach
@@ -60,17 +63,26 @@
           </div>
         </div>
 
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px;">
+        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; margin-bottom: 20px;">
           <div>
             <label for="type" style="display: block; font-weight: 600; font-size: 0.9rem; color: var(--text-main); margin-bottom: 8px;">
               Hình thức làm việc <span style="color: #ef4444;">*</span>
             </label>
-            <select name="type" id="type" required style="width: 100%; padding: 12px 16px; border: 1px solid var(--border-color); border-radius: var(--radius-md); font-size: 0.92rem; outline: none; background: #ffffff;">
-              <option value="full-time" {{ old('type', $job->type) === 'full-time' ? 'selected' : '' }}>Toàn thời gian (Full-time)</option>
-              <option value="part-time" {{ old('type', $job->type) === 'part-time' ? 'selected' : '' }}>Bán thời gian (Part-time)</option>
-              <option value="remote" {{ old('type', $job->type) === 'remote' ? 'selected' : '' }}>Từ xa (Remote)</option>
-              <option value="internship" {{ old('type', $job->type) === 'internship' ? 'selected' : '' }}>Thực tập sinh (Internship)</option>
-              <option value="hybrid" {{ old('type', $job->type) === 'hybrid' ? 'selected' : '' }}>Linh hoạt (Hybrid)</option>
+            <select name="type" id="type" required @disabled($coreFieldsLocked) style="width: 100%; padding: 12px 16px; border: 1px solid var(--border-color); border-radius: var(--radius-md); font-size: 0.92rem; outline: none; background: #ffffff;">
+              @foreach(\App\Models\JobPost::TYPES as $value => $label)
+                <option value="{{ $value }}" @selected(old('type', $job->type) === $value)>{{ $label }}</option>
+              @endforeach
+            </select>
+          </div>
+
+          <div>
+            <label for="work_mode" style="display: block; font-weight: 600; font-size: 0.9rem; color: var(--text-main); margin-bottom: 8px;">
+              Mô hình làm việc <span style="color: #ef4444;">*</span>
+            </label>
+            <select name="work_mode" id="work_mode" required @disabled($coreFieldsLocked) style="width: 100%; padding: 12px 16px; border: 1px solid var(--border-color); border-radius: var(--radius-md); font-size: 0.92rem; outline: none; background: #ffffff;">
+              @foreach(\App\Models\JobPost::WORK_MODES as $value => $label)
+                <option value="{{ $value }}" @selected(old('work_mode', $job->work_mode ?? 'onsite') === $value)>{{ $label }}</option>
+              @endforeach
             </select>
           </div>
 
@@ -78,7 +90,7 @@
             <label for="experience_level" style="display: block; font-weight: 600; font-size: 0.9rem; color: var(--text-main); margin-bottom: 8px;">
               Cấp bậc yêu cầu <span style="color: #ef4444;">*</span>
             </label>
-            <select name="experience_level" id="experience_level" required style="width: 100%; padding: 12px 16px; border: 1px solid var(--border-color); border-radius: var(--radius-md); font-size: 0.92rem; outline: none; background: #ffffff;">
+            <select name="experience_level" id="experience_level" required @disabled($coreFieldsLocked) style="width: 100%; padding: 12px 16px; border: 1px solid var(--border-color); border-radius: var(--radius-md); font-size: 0.92rem; outline: none; background: #ffffff;">
               <option value="middle" {{ old('experience_level', $job->experience_level) === 'middle' ? 'selected' : '' }}>Middle (1 - 3 năm)</option>
               <option value="junior" {{ old('experience_level', $job->experience_level) === 'junior' ? 'selected' : '' }}>Junior (Dưới 1 năm)</option>
               <option value="fresher" {{ old('experience_level', $job->experience_level) === 'fresher' ? 'selected' : '' }}>Fresher / Mới tốt nghiệp</option>
@@ -112,7 +124,7 @@
               <label for="deadline" style="display: block; font-weight: 600; font-size: 0.85rem; color: var(--text-main); margin-bottom: 6px;">
                 Hạn chót nộp hồ sơ <span style="color: #ef4444;">*</span>
               </label>
-              <input type="date" name="deadline" id="deadline" value="{{ old('deadline', $job->deadline ? $job->deadline->toDateString() : '') }}" required
+              <input type="date" name="deadline" id="deadline" min="{{ now()->toDateString() }}" max="{{ \App\Models\JobPost::maxDeadline()->toDateString() }}" value="{{ old('deadline', $job->deadline ? $job->deadline->toDateString() : '') }}" required
                      style="width: 100%; padding: 10px 14px; border: 1px solid var(--border-color); border-radius: var(--radius-md); font-size: 0.92rem; outline: none; background: #ffffff;">
             </div>
           </div>

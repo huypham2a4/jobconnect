@@ -24,14 +24,14 @@
         </div>
 
         <div style="margin-bottom: 18px;">
-          <label for="password" style="display: block; font-weight: 600; font-size: 0.9rem; color: var(--text-main); margin-bottom: 8px;">Mật khẩu mới (tối thiểu 6 ký tự)</label>
-          <input type="password" name="password" id="password" required minlength="6"
+          <label for="password" style="display: block; font-weight: 600; font-size: 0.9rem; color: var(--text-main); margin-bottom: 8px;">Mật khẩu mới (tối thiểu 8 ký tự, có chữ và số)</label>
+          <input type="password" name="password" id="password" required minlength="8"
                  style="width: 100%; padding: 12px 16px; border: 1px solid var(--border-color); border-radius: var(--radius-md); font-size: 0.95rem; outline: none;">
         </div>
 
         <div style="margin-bottom: 24px;">
           <label for="password_confirmation" style="display: block; font-weight: 600; font-size: 0.9rem; color: var(--text-main); margin-bottom: 8px;">Xác nhận mật khẩu mới</label>
-          <input type="password" name="password_confirmation" id="password_confirmation" required minlength="6"
+          <input type="password" name="password_confirmation" id="password_confirmation" required minlength="8"
                  style="width: 100%; padding: 12px 16px; border: 1px solid var(--border-color); border-radius: var(--radius-md); font-size: 0.95rem; outline: none;">
         </div>
 

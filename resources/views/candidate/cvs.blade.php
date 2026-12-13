@@ -16,9 +16,14 @@
         </p>
       </div>
 
-      <button type="button" onclick="document.getElementById('upload-cv-card').scrollIntoView({behavior: 'smooth'})" class="btn-search" style="padding: 10px 20px; font-size: 0.9rem;">
-        <i class="fa-solid fa-cloud-arrow-up"></i> Tải lên CV mới
-      </button>
+      <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+        <a href="{{ route('candidate.cvs.builder.create') }}" class="btn-search" style="padding: 10px 20px; font-size: 0.9rem; text-decoration: none;">
+          <i class="fa-solid fa-pen-ruler"></i> Tạo CV online
+        </a>
+        <button type="button" onclick="document.getElementById('upload-cv-card').scrollIntoView({behavior: 'smooth'})" class="btn-login" style="padding: 10px 20px; font-size: 0.9rem; background: #f8fafc; border: 1px solid var(--border-color); color: var(--primary);">
+          <i class="fa-solid fa-cloud-arrow-up"></i> Tải lên CV mới
+        </button>
+      </div>
     </div>
 
     <!-- CVs List -->
@@ -30,15 +35,15 @@
       @if($cvs->isEmpty())
         <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 40px 20px; text-align: center;">
           <i class="fa-regular fa-file-pdf" style="font-size: 3rem; color: var(--text-light); margin-bottom: 12px;"></i>
-          <p style="color: var(--text-muted); margin-bottom: 0;">Bạn chưa có CV nào. Hãy sử dụng biểu mẫu bên dưới để tải lên CV đầu tiên của bạn!</p>
+          <p style="color: var(--text-muted); margin-bottom: 0;">Bạn chưa có CV nào. Hãy <a href="{{ route('candidate.cvs.builder.create') }}" style="color: var(--primary); font-weight: 600;">tạo CV online</a> hoặc dùng biểu mẫu bên dưới để tải lên CV có sẵn.</p>
         </div>
       @else
         <div style="display: flex; flex-direction: column; gap: 16px;">
           @foreach($cvs as $cv)
             <div style="background: var(--bg-card); border: 1px solid {{ $cv->is_primary ? 'var(--primary)' : 'var(--border-color)' }}; border-radius: var(--radius-lg); padding: 20px 24px; box-shadow: var(--shadow-sm); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
               <div style="display: flex; align-items: center; gap: 16px;">
-                <div style="width: 48px; height: 48px; border-radius: var(--radius-md); background: #fef2f2; color: #ef4444; display: flex; align-items: center; justify-content: center; font-size: 1.5rem;">
-                  <i class="fa-solid fa-file-pdf"></i>
+                <div style="width: 48px; height: 48px; border-radius: var(--radius-md); background: {{ $cv->isOnline() ? '#eff6ff' : '#fef2f2' }}; color: {{ $cv->isOnline() ? '#2563eb' : '#ef4444' }}; display: flex; align-items: center; justify-content: center; font-size: 1.5rem;">
+                  <i class="fa-solid {{ $cv->isOnline() ? 'fa-file-lines' : 'fa-file-pdf' }}"></i>
                 </div>
                 <div>
                   <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 4px;">
@@ -52,15 +57,46 @@
                     @endif
                   </div>
                   <span style="font-size: 0.82rem; color: var(--text-muted);">
-                    Định dạng: {{ strtoupper($cv->file_type ?? 'PDF') }} • Cập nhật: {{ $cv->updated_at ? $cv->updated_at->format('d/m/Y') : '' }}
+                    Định dạng: {{ $cv->isOnline() ? 'CV online (tạo trên JobConnect)' : strtoupper($cv->file_type ?? 'PDF') }} • Cập nhật: {{ $cv->updated_at ? $cv->updated_at->format('d/m/Y') : '' }}
                   </span>
+                  @php($cvSkillList = $detectedSkills[$cv->id] ?? collect())
+                  <div class="cv-detected-skills" style="margin-top: 8px;">
+                    @if($cvSkillList->isNotEmpty())
+                      <small style="color: var(--text-muted); display: block; margin-bottom: 4px;">
+                        <i class="fa-solid fa-wand-magic-sparkles" style="color: var(--primary);"></i> Kỹ năng đọc được từ CV ({{ $cvSkillList->count() }}):
+                      </small>
+                      <div class="skill-pill-row">
+                        @foreach($cvSkillList as $skill)
+                          <span class="skill-pill {{ in_array($skill->id, $profileSkillIds, true) ? 'is-matched' : 'is-missing' }}" title="{{ in_array($skill->id, $profileSkillIds, true) ? 'Đã có trong hồ sơ' : 'Chưa có trong hồ sơ' }}">{{ $skill->name }}</span>
+                        @endforeach
+                      </div>
+                      @if($cvSkillList->pluck('id')->diff($profileSkillIds)->isNotEmpty())
+                        <form action="{{ route('candidate.cvs.skills', $cv->id) }}" method="POST" style="margin-top: 8px;">
+                          @csrf
+                          <button type="submit" class="btn-login" style="padding: 4px 10px; font-size: 0.78rem;">
+                            <i class="fa-solid fa-plus"></i> Thêm kỹ năng còn thiếu vào hồ sơ
+                          </button>
+                        </form>
+                      @endif
+                    @else
+                      <small style="color: var(--text-muted);">
+                        <i class="fa-solid fa-circle-info"></i> Chưa đọc được kỹ năng nào từ CV này (CV dạng ảnh scan hoặc định dạng .doc cũ không đọc được chữ).
+                      </small>
+                    @endif
+                  </div>
                 </div>
               </div>
 
-              <div style="display: flex; align-items: center; gap: 10px;">
-                @if($cv->file_path)
+              <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                @if($cv->file_path || $cv->isOnline())
                   <a href="{{ route('cvs.download', $cv->id) }}" target="_blank" class="btn-login" style="padding: 6px 12px; font-size: 0.82rem; background: #f8fafc; border: 1px solid var(--border-color); color: var(--primary);" title="Xem hoặc tải về CV">
                     <i class="fa-solid fa-download"></i> Xem CV
+                  </a>
+                @endif
+
+                @if($cv->isOnline())
+                  <a href="{{ route('candidate.cvs.builder.edit', $cv->id) }}" class="btn-login" style="padding: 6px 12px; font-size: 0.82rem; background: #f8fafc; border: 1px solid var(--border-color);" title="Sửa nội dung CV online">
+                    <i class="fa-solid fa-pen-ruler"></i> Sửa nội dung
                   </a>
                 @endif
 
@@ -97,7 +133,7 @@
       <h3 style="font-family: var(--font-heading); font-size: 1.25rem; font-weight: 700; color: var(--text-main); margin-bottom: 6px;">
         <i class="fa-solid fa-cloud-arrow-up" style="color: var(--primary); margin-right: 8px;"></i> Tải Lên CV Mới
       </h3>
-      <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 24px;">Hỗ trợ định dạng PDF, DOC, DOCX. Kích thước tối đa 5MB.</p>
+      <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 24px;">Hỗ trợ định dạng PDF, DOC, DOCX. Kích thước tối đa 5MB. Hệ thống tự đọc kỹ năng trong CV PDF/DOCX (kể cả CV xuất từ TopCV, Canva) để tính độ phù hợp với tin tuyển dụng.</p>
 
       <form action="{{ route('candidate.cvs.store') }}" method="POST" enctype="multipart/form-data">
         @csrf

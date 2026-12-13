@@ -13,7 +13,7 @@ class SavedJobController extends Controller
     public function index(Request $request): View
     {
         $jobs = $request->user()->savedJobs()
-            ->with(['company', 'category', 'location', 'skills'])
+            ->with(['company.user', 'category', 'location', 'skills'])
             ->orderByPivot('created_at', 'desc')->paginate(9);
 
         return view('candidate.saved', compact('jobs'));

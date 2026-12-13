@@ -34,6 +34,7 @@ class JobConnectTest extends TestCase
     {
         parent::setUp();
         Storage::fake('public');
+        Storage::fake('local');
         $this->seed(DatabaseSeeder::class);
         $this->candidate = User::where('email', 'ungvien@jobconnect.vn')->firstOrFail();
         $this->employer = User::where('email', 'fpt@jobconnect.vn')->firstOrFail();
@@ -47,7 +48,7 @@ class JobConnectTest extends TestCase
             'title' => 'Lập trình viên kiểm thử quy trình',
             'category_id' => Category::firstOrFail()->id,
             'location_id' => $this->job->location_id,
-            'type' => 'full-time', 'experience_level' => 'junior',
+            'type' => 'full-time', 'work_mode' => 'onsite', 'experience_level' => 'junior',
             'salary_min' => 12, 'salary_max' => 20,
             'description' => 'Công việc phát triển website PHP và kiểm thử các chức năng tuyển dụng.',
             'requirements' => 'PHP, MySQL và Git', 'benefits' => 'Đào tạo và hỗ trợ học tập.',
@@ -202,12 +203,12 @@ class JobConnectTest extends TestCase
     {
         $this->actingAs($this->candidate)->post('/candidate/cvs', ['title' => 'CV mới', 'cv_file' => $this->pdfUpload()])->assertSessionHas('success');
         $cv = $this->candidate->cvs()->latest('id')->firstOrFail();
-        Storage::disk('public')->assertExists($cv->file_path);
+        Storage::disk('local')->assertExists($cv->file_path);
         $this->put('/candidate/cvs/'.$cv->id, ['title' => 'CV đã đổi tên'])->assertSessionHas('success');
         $this->post('/candidate/cvs/'.$cv->id.'/primary')->assertSessionHas('success');
         $this->assertSame($cv->id, $this->candidate->fresh()->primaryCv->id);
         $this->delete('/candidate/cvs/'.$cv->id)->assertSessionHas('success');
-        Storage::disk('public')->assertMissing($cv->file_path);
+        Storage::disk('local')->assertMissing($cv->file_path);
         $this->assertNotNull($this->candidate->fresh()->primaryCv);
     }
 
@@ -226,7 +227,7 @@ class JobConnectTest extends TestCase
         $this->post('/candidate/cvs', ['title' => 'CV thứ hai', 'cv_file' => $this->pdfUpload()])->assertSessionHas('success');
         $second = $user->cvs()->latest('id')->firstOrFail();
         $this->assertNotSame($first->file_path, $second->file_path);
-        Storage::disk('public')->assertExists([$first->file_path, $second->file_path]);
+        Storage::disk('local')->assertExists([$first->file_path, $second->file_path]);
     }
 
     public function test_cv_ownership_is_checked_before_changing_primary(): void
@@ -244,7 +245,7 @@ class JobConnectTest extends TestCase
         $cv = $this->candidate->primaryCv;
         $this->actingAs($this->candidate)->delete('/candidate/cvs/'.$cv->id)->assertSessionHas('error');
         $this->assertDatabaseHas('cvs', ['id' => $cv->id]);
-        Storage::disk('public')->assertExists($cv->file_path);
+        Storage::disk('local')->assertExists($cv->file_path);
     }
 
     public function test_application_uses_owned_cv_and_blocks_duplicate_within_six_months(): void
@@ -255,11 +256,24 @@ class JobConnectTest extends TestCase
         $this->assertSame(1, Application::where('job_post_id', $this->job->id)->where('user_id', $this->candidate->id)->count());
     }
 
-    public function test_candidate_can_apply_again_after_six_months(): void
+    public function test_candidate_can_reapply_only_after_withdrawing_and_within_submission_limit(): void
     {
         $application = $this->applyToJob();
+        $payload = ['cv_option' => 'existing', 'existing_cv_id' => $application->cv_id];
+
+        // Hồ sơ đang được xét thì không nộp thêm, kể cả đã lâu.
         $application->update(['applied_at' => now()->subMonths(7)]);
-        $this->post(route('jobs.apply', $this->job->id), ['cv_option' => 'existing', 'existing_cv_id' => $application->cv_id])->assertSessionHas('success');
+        $this->post(route('jobs.apply', $this->job->id), $payload)->assertSessionHas('error');
+
+        // Rút hồ sơ thì được nộp lại một lần.
+        $this->post('/candidate/applications/'.$application->id.'/withdraw')->assertSessionHas('success');
+        $this->post(route('jobs.apply', $this->job->id), $payload)->assertSessionHas('success');
+        $this->assertSame(2, Application::where('job_post_id', $this->job->id)->where('user_id', $this->candidate->id)->count());
+
+        // Hết lượt nộp cho tin này.
+        $second = Application::where('job_post_id', $this->job->id)->where('user_id', $this->candidate->id)->where('status', 'submitted')->firstOrFail();
+        $this->post('/candidate/applications/'.$second->id.'/withdraw')->assertSessionHas('success');
+        $this->post(route('jobs.apply', $this->job->id), $payload)->assertSessionHas('error');
         $this->assertSame(2, Application::where('job_post_id', $this->job->id)->where('user_id', $this->candidate->id)->count());
     }
 
@@ -269,7 +283,7 @@ class JobConnectTest extends TestCase
         $this->actingAs($this->candidate)->post(route('jobs.apply', $this->job->id), ['cv_option' => 'existing', 'existing_cv_id' => $foreign->id])->assertSessionHasErrors('existing_cv_id');
         $this->post(route('jobs.apply', $this->job->id), ['cv_option' => 'new', 'cv_file' => $this->pdfUpload()])->assertSessionHas('success');
         $cv = $this->candidate->cvs()->latest('id')->firstOrFail();
-        Storage::disk('public')->assertExists($cv->file_path);
+        Storage::disk('local')->assertExists($cv->file_path);
         $this->assertDatabaseHas('applications', ['cv_id' => $cv->id, 'job_post_id' => $this->job->id]);
     }
 
@@ -426,16 +440,16 @@ class JobConnectTest extends TestCase
     public function test_demo_cv_files_are_real_pdfs_and_repair_does_not_overwrite_files(): void
     {
         foreach (Cv::all() as $cv) {
-            Storage::disk('public')->assertExists($cv->file_path);
-            $this->assertStringStartsWith('%PDF-', Storage::disk('public')->get($cv->file_path));
+            Storage::disk('local')->assertExists($cv->file_path);
+            $this->assertStringStartsWith('%PDF-', Storage::disk('local')->get($cv->file_path));
         }
         $path = $this->candidate->primaryCv->file_path;
-        Storage::disk('public')->put($path, 'user replacement');
+        Storage::disk('local')->put($path, 'user replacement');
         $this->seed(DemoCvSeeder::class);
-        $this->assertSame('user replacement', Storage::disk('public')->get($path));
-        Storage::disk('public')->delete($path);
+        $this->assertSame('user replacement', Storage::disk('local')->get($path));
+        Storage::disk('local')->delete($path);
         $this->seed(DemoCvSeeder::class);
-        $this->assertStringStartsWith('%PDF-', Storage::disk('public')->get($path));
+        $this->assertStringStartsWith('%PDF-', Storage::disk('local')->get($path));
     }
 
     public function test_complete_recruitment_workflow(): void

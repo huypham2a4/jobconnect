@@ -1,4 +1,5 @@
 @props(['job', 'saved' => false])
+@php($isOpen = $job->isPubliclyVisible())
 <article class="job-card" data-category="{{ $job->category?->slug }}">
   <div class="job-card-top">
     <div class="company-logo">{{ mb_strtoupper(mb_substr($job->company?->name ?? 'JC', 0, 2)) }}</div>
@@ -20,11 +21,13 @@
   <div class="salary-badge"><i class="fa-solid fa-wallet"></i> {{ $job->salary_text }}</div>
   <div class="job-meta-row">
     <span class="meta-item"><i class="fa-solid fa-location-dot"></i>{{ $job->location?->name ?? 'Toàn quốc' }}</span>
-    <span class="meta-item">{{ ['full-time'=>'Toàn thời gian', 'part-time'=>'Bán thời gian', 'remote'=>'Từ xa', 'internship'=>'Thực tập', 'hybrid'=>'Kết hợp'][$job->type] ?? $job->type }}</span>
+    <span class="meta-item"><i class="fa-solid fa-briefcase"></i>{{ $job->type_label }}</span>
+    <span class="meta-item"><i class="fa-solid fa-house-laptop"></i>{{ $job->work_mode_label }}</span>
+    @if($job->is_featured && $isOpen)<span class="meta-item featured-pill" style="color:#b45309; font-weight:600;"><i class="fa-solid fa-fire"></i>Nổi bật</span>@endif
   </div>
   <div class="job-tags">@foreach($job->skills->take(3) as $skill)<span class="job-tag">{{ $skill->name }}</span>@endforeach</div>
   <div class="job-card-bottom">
-    <span class="deadline-pill"><i class="fa-regular fa-clock"></i>{{ $job->status !== 'approved' ? 'Tin đã ngừng tuyển' : $job->days_left_text }}</span>
-    @if($job->status === 'approved' && !$job->is_expired)<a href="{{ route('jobs.show', $job->id) }}" class="btn-apply-sm">Chi tiết <i class="fa-solid fa-arrow-right"></i></a>@endif
+    <span class="deadline-pill"><i class="fa-regular fa-clock"></i>{{ $isOpen ? $job->days_left_text : 'Tin đã ngừng tuyển' }}</span>
+    @if($isOpen)<a href="{{ route('jobs.show', $job->id) }}" class="btn-apply-sm">Chi tiết <i class="fa-solid fa-arrow-right"></i></a>@endif
   </div>
 </article>

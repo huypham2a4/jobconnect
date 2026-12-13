@@ -12,7 +12,7 @@ class ActiveUserMiddleware
     /**
      * Ensure the user is logged in and has an active account.
      *
-     * @param  \Closure(\Illuminate\Http\Request): (\Symfony\Component\HttpFoundation\Response)  $next
+     * @param  Closure(Request): (Response)  $next
      */
     public function handle(Request $request, Closure $next): Response
     {

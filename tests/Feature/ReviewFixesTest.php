@@ -32,6 +32,7 @@ class ReviewFixesTest extends TestCase
     {
         parent::setUp();
         Storage::fake('public');
+        Storage::fake('local');
         $this->seed(DatabaseSeeder::class);
         $this->candidate = User::where('email', 'ungvien@jobconnect.vn')->firstOrFail();
         $this->employer = User::where('email', 'fpt@jobconnect.vn')->firstOrFail();
@@ -48,7 +49,7 @@ class ReviewFixesTest extends TestCase
             'title' => 'Tin rà soát',
             'category_id' => Category::firstOrFail()->id,
             'location_id' => JobPost::firstOrFail()->location_id,
-            'type' => 'full-time',
+            'type' => 'full-time', 'work_mode' => 'onsite',
             'experience_level' => 'junior',
             'salary_min' => 10,
             'salary_max' => 20,
@@ -184,14 +185,37 @@ class ReviewFixesTest extends TestCase
             'cv_file' => UploadedFile::fake()->create('cv-rieng.pdf', 20, 'application/pdf'),
         ])->assertSessionHas('success');
         $application = Application::where('job_post_id', $job->id)->where('user_id', $this->candidate->id)->firstOrFail();
-        $this->actingAs($this->employer)->get(route('cvs.download', $application->cv_id))->assertOk();
 
+        // Chưa mở CV: liên hệ bị che.
         $this->actingAs($this->employer)->get(route('employer.applications', ['job_id' => $job->id]))
             ->assertOk()->assertSee('091*******')->assertDontSee('0987***')->assertDontSee('0912345678');
 
+        // Ứng viên rút hồ sơ khi NTD chưa xem -> NTD không mở được CV nữa.
         $this->actingAs($this->candidate)->post(route('candidate.applications.withdraw', $application->id))->assertSessionHas('success');
         $this->actingAs($this->employer)->get(route('cvs.download', $application->cv_id))->assertForbidden();
         $this->actingAs($this->employer)->get(route('employer.applications', ['job_id' => $job->id]))->assertSee('Ứng viên đã rút hồ sơ');
+    }
+
+    public function test_employer_opening_cv_marks_application_viewed_and_unlocks_contact(): void
+    {
+        $this->candidate->update(['phone' => '0912345678']);
+        $job = $this->createApprovedJob('Tin mở CV');
+        $this->actingAs($this->candidate)->post(route('jobs.apply', $job->id), [
+            'cv_option' => 'new',
+            'cv_file' => UploadedFile::fake()->create('cv-mo.pdf', 20, 'application/pdf'),
+        ])->assertSessionHas('success');
+        $application = Application::where('job_post_id', $job->id)->where('user_id', $this->candidate->id)->firstOrFail();
+
+        // CV nằm ở disk riêng tư, không truy cập trực tiếp qua /storage.
+        Storage::disk('local')->assertExists($application->cv->file_path);
+        Storage::disk('public')->assertMissing($application->cv->file_path);
+
+        $this->actingAs($this->employer)->get(route('cvs.download', $application->cv_id))->assertOk();
+        $this->assertSame('viewed', $application->fresh()->status);
+        $this->assertDatabaseHas('user_notifications', ['user_id' => $this->candidate->id, 'title' => 'Nhà tuyển dụng đã xem CV của bạn']);
+
+        $this->actingAs($this->employer)->get(route('employer.applications', ['job_id' => $job->id]))->assertSee('0912345678');
+        $this->actingAs($this->candidate)->post(route('candidate.applications.withdraw', $application->id))->assertSessionHas('error');
     }
 
     public function test_guest_returns_to_job_page_after_login(): void

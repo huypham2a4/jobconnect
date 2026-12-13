@@ -116,7 +116,7 @@
             <label for="password" style="display: block; font-weight: 600; font-size: 0.88rem; color: var(--text-main); margin-bottom: 6px;">
               Mật khẩu <span style="color: #ef4444;">*</span>
             </label>
-            <input type="password" name="password" id="password" required placeholder="Tối thiểu 6 ký tự"
+            <input type="password" name="password" id="password" required placeholder="Tối thiểu 8 ký tự, có chữ và số" minlength="8"
                    style="width: 100%; padding: 10px 14px; border: 1px solid var(--border-color); border-radius: var(--radius-md); font-size: 0.92rem; outline: none;">
           </div>
 

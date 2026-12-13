@@ -11,13 +11,13 @@
           <i class="fa-solid fa-key"></i>
         </div>
         <h2 style="font-family: var(--font-heading); font-size: 1.5rem; font-weight: 700; color: var(--text-main); margin-bottom: 6px;">Khôi Phục Mật Khẩu</h2>
-        <p style="color: var(--text-muted); font-size: 0.92rem;">Nhập email đã đăng ký để nhận liên kết đặt lại mật khẩu mới.</p>
+        <p style="color: var(--text-muted); font-size: 0.92rem;">Nhập email đã đăng ký, hệ thống sẽ gửi liên kết đặt lại mật khẩu vào hộp thư của bạn.</p>
       </div>
 
       @if(session('demo_reset_url'))
         <div class="moderation-note" style="margin-bottom: 20px;">
           <i class="fa-solid fa-wand-magic-sparkles"></i>
-          <strong>Chế độ Local Demo:</strong> Hệ thống đã tạo liên kết đặt lại mật khẩu (thời hạn 60 phút):
+          <strong>Chế độ Local Demo:</strong> Chưa cấu hình gửi email nên liên kết hiện tại đây (thời hạn 60 phút):
           <div style="margin-top: 8px;">
             <a href="{{ session('demo_reset_url') }}" style="color: var(--primary); font-weight: 700; word-break: break-all;">Mở trang đặt lại mật khẩu ngay <i class="fa-solid fa-arrow-right"></i></a>
           </div>
@@ -33,7 +33,7 @@
         </div>
 
         <button type="submit" class="btn-search" style="width: 100%; justify-content: center; height: 46px; font-size: 0.98rem;">
-          <span>Tạo liên kết đặt lại mật khẩu</span> <i class="fa-solid fa-arrow-right"></i>
+          <span>Gửi liên kết đặt lại mật khẩu</span> <i class="fa-solid fa-arrow-right"></i>
         </button>
       </form>
 

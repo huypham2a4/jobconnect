@@ -86,6 +86,19 @@ php artisan serve --port=8000
 ```
 Truy cập hệ thống tại: **`http://127.0.0.1:8000`**
 
+Mở thêm một cửa sổ terminal để bật máy chủ thông báo realtime (Laravel Reverb, WebSocket, cổng 6001):
+```bash
+php artisan reverb:start
+```
+Không bật thì web vẫn chạy, thông báo chỉ hiện khi tải lại trang. Nút `CHAY_JOBCONNECT.bat` tự bật Reverb, `DUNG_JOBCONNECT.bat` tự tắt.
+
+### Bước 8 (trước mỗi buổi demo): Làm mới hạn nộp của dữ liệu mẫu
+Dữ liệu mẫu có hạn nộp tính từ ngày seed, nên sau vài tuần nhiều tin bị hết hạn. Lệnh sau kéo hạn nộp của tin đang duyệt/chờ duyệt về 14–44 ngày tới và dời các lịch phỏng vấn đã qua sang những ngày tới (giữ lại 4 tin mẫu cố ý hết hạn):
+```bash
+php artisan jobconnect:refresh-demo --dry-run   # xem trước
+php artisan jobconnect:refresh-demo
+```
+
 ---
 
 ## 4. TÀI KHOẢN TRẢI NGHIỆM HỆ THỐNG (DEMO SEED DATA)
@@ -107,20 +120,22 @@ Mật khẩu chung cho tất cả tài khoản mẫu là: **`password`**
 ### 1. Phân Hệ Ứng Viên (Candidate)
 - **Xác thực**: Đăng ký, đăng nhập tài khoản ứng viên (session-based).
 - **Hồ sơ & Kỹ năng**: Cập nhật thông tin liên hệ, tiểu sử, chọn kỹ năng năng lực từ bảng `skills` qua bảng trung gian `user_skill`.
-- **Quản lý CV (CRUD)**: Tải lên nhiều phiên bản CV (PDF, DOC, DOCX tối đa 5MB) lưu trữ trong `storage/app/public/cvs`, đặt CV mặc định, xem/tải về và xóa CV.
-- **Tìm kiếm & Bộ lọc nâng cao**: Tìm việc theo từ khóa, ngành nghề, địa điểm, khoảng lương, hình thức làm việc, sắp xếp theo hạn nộp/lương cao nhất có phân trang.
+- **Quản lý CV (CRUD)**: Tải lên nhiều phiên bản CV (PDF, DOC, DOCX tối đa 5MB) lưu trữ riêng tư trong `storage/app/private/cvs` (không truy cập trực tiếp qua URL, chỉ tải qua route có kiểm tra quyền), đặt CV mặc định, xem/tải về và xóa CV.
+- **Tìm kiếm & Bộ lọc nâng cao**: Tìm việc theo từ khóa, ngành nghề, địa điểm, khoảng lương, **hình thức** (toàn thời gian / bán thời gian / thực tập) và **mô hình làm việc** (tại văn phòng / từ xa / kết hợp); sắp xếp theo mới nhất (tin nổi bật lên đầu), hạn nộp, lương cao nhất; có phân trang.
 - **Ứng tuyển việc làm**: Nộp hồ sơ trực tiếp từ CV có sẵn hoặc tải CV mới kèm thư ngỏ cá nhân hóa.
-- **Lịch sử & Rút hồ sơ**: Theo dõi tiến độ hồ sơ qua 5 giai đoạn (`submitted` $\to$ `viewed` $\to$ `interview` $\to$ `accepted` $\to$ `rejected`). Có thể rút hồ sơ khi nhà tuyển dụng chưa duyệt.
+- **Lịch sử & Rút hồ sơ**: Theo dõi tiến độ hồ sơ (`submitted` → `viewed` → `interview` → `accepted` hoặc `rejected`). Có thể rút hồ sơ khi nhà tuyển dụng chưa mở xem; rút rồi được nộp lại (tối đa 2 lần mỗi tin).
+- **Phản hồi lịch phỏng vấn**: Xác nhận tham gia, xin đổi lịch (kèm lý do) hoặc từ chối phỏng vấn (rút khỏi vị trí) ngay trong lịch sử ứng tuyển.
 
 ### 2. Phân Hệ Nhà Tuyển Dụng (Employer)
 - **Đăng ký doanh nghiệp**: Đăng ký tài khoản kèm tự động khởi tạo hồ sơ công ty.
-- **Hồ sơ công ty**: Cập nhật tên, quy mô, trụ sở, website, mô tả doanh nghiệp.
-- **CRUD Tin tuyển dụng**: Đăng tin mới, chỉnh sửa thông tin, yêu cầu & đãi ngộ, đóng tin, mở lại hoặc **Gia hạn tin tuyển dụng** thêm 30 ngày.
-- **Xét duyệt ứng viên**: Xem danh sách ứng viên nộp theo từng tin, lọc trạng thái, mở khóa thông tin liên hệ khi chuyển trạng thái duyệt.
-- **Lên lịch phỏng vấn**: Gửi lời mời phỏng vấn trực tiếp hoặc trực tuyến kèm thời gian, địa điểm, link họp và ghi chú cho ứng viên (lưu tại bảng `interviews`).
+- **Hồ sơ công ty**: Cập nhật tên, **mã số thuế**, quy mô, trụ sở, website, mô tả doanh nghiệp. Đổi tên hoặc mã số thuế sau khi đã xác thực thì phải xác thực lại.
+- **CRUD Tin tuyển dụng**: Đăng tin mới, chỉnh sửa thông tin, yêu cầu & đãi ngộ, đóng tin, mở lại hoặc **Gia hạn tin tuyển dụng** thêm 30 ngày (hạn nộp tối đa 60 ngày kể từ hôm nay). Tin đã có ứng viên thì khóa tiêu đề, ngành, khu vực, hình thức, mô hình, cấp bậc.
+- **Xét duyệt ứng viên**: Xem danh sách ứng viên nộp theo từng tin, lọc trạng thái, xuất CSV. Mở CV thì hồ sơ tự chuyển "NTD đã xem" và mở khóa liên hệ; trạng thái chỉ đi tiếp, kết quả cuối không đổi lại được.
+- **Lên lịch phỏng vấn**: Gửi lời mời phỏng vấn trực tiếp hoặc trực tuyến kèm thời gian, địa điểm, link họp và ghi chú cho ứng viên (lưu tại bảng `interviews`); thấy ứng viên đã xác nhận hay xin đổi lịch.
 
 ### 3. Phân Hệ Quản Trị Viên (Admin)
-- **Duyệt tin tuyển dụng**: Phê duyệt hoặc từ chối các tin tuyển dụng mới tạo từ nhà tuyển dụng trước khi hiển thị ra trang chủ.
+- **Duyệt tin tuyển dụng**: Phê duyệt (chỉ với doanh nghiệp đã xác thực) hoặc từ chối các tin tuyển dụng mới tạo từ nhà tuyển dụng trước khi hiển thị ra trang chủ; gắn/bỏ **Nổi bật** cho tin đã duyệt.
+- **Xác thực doanh nghiệp**: Đối chiếu mã số thuế rồi cấp/gỡ huy hiệu xác thực; doanh nghiệp chưa có mã số thuế thì không xác thực được.
 - **Quản lý người dùng**: Tra cứu, lọc theo vai trò, khóa hoặc mở khóa tài khoản người dùng vi phạm.
 - **Quản trị danh mục**: Thêm mới và quản lý ngành nghề tuyển dụng (`categories`), gán icon và màu sắc.
 - **Báo cáo & Thống kê thông minh**:
@@ -130,10 +145,18 @@ Mật khẩu chung cho tất cả tài khoản mẫu là: **`password`**
 ---
 
 ## 6. CÁC QUY TẮC NGHIỆP VỤ ĐÃ HIỆN THỰC
-1. **Kiểm duyệt hiển thị**: Chỉ những tin có `status = 'approved'` và chưa quá hạn (`deadline >= CURDATE()`) mới xuất hiện trên trang tìm kiếm công khai.
-2. **Chống spam ứng tuyển**: Mỗi ứng viên chỉ được phép nộp hồ sơ vào cùng 1 vị trí tuyển dụng duy nhất 1 lần trong vòng 6 tháng.
-3. **Quyền rút hồ sơ**: Ứng viên chỉ được phép rút hồ sơ khi hồ sơ ở trạng thái `submitted` (chưa được NTD duyệt xem).
-4. **Bảo mật thông tin liên hệ**: Số điện thoại và Email của ứng viên được ẩn dạng che giấu (`0987***`, `user***@...`) cho đến khi nhà tuyển dụng xét duyệt tiếp nhận (`status != 'submitted'`).
+1. **Kiểm duyệt hiển thị**: Tin chỉ xuất hiện công khai khi `status = 'approved'`, chưa quá hạn, **doanh nghiệp đã xác thực** và **tài khoản nhà tuyển dụng không bị khóa**. Khóa NTD hoặc hủy xác thực thì tin và trang công ty tự ẩn.
+2. **Xác thực doanh nghiệp**: Admin chỉ xác thực được doanh nghiệp đã khai mã số thuế (10 số, chi nhánh thêm `-001`), và chỉ duyệt tin của doanh nghiệp đã xác thực.
+3. **Chống spam ứng tuyển**: Mỗi tin chỉ có 1 hồ sơ còn hiệu lực của một ứng viên. Rút hồ sơ thì được nộp lại, tối đa 2 lần nộp cho mỗi tin.
+4. **Quyền rút hồ sơ**: Ứng viên chỉ rút được hồ sơ ở trạng thái `submitted` (nhà tuyển dụng chưa mở xem).
+5. **Bảo mật thông tin liên hệ**: Số điện thoại và Email của ứng viên được che (`091*******`, `ung***@...`) cho đến khi nhà tuyển dụng mở CV hoặc xử lý hồ sơ. Mở CV thì hồ sơ tự chuyển `viewed` và ứng viên được báo.
+6. **Quy trình hồ sơ một chiều**: `submitted` → `viewed` → `interview` → `accepted` / `rejected`; không quay lui, kết quả cuối không đổi lại. Mời phỏng vấn bắt buộc có lịch; từ chối thì lịch phỏng vấn tự hủy.
+7. **Lịch phỏng vấn hai chiều**: Ứng viên xác nhận, xin đổi lịch (bắt buộc ghi lý do) hoặc từ chối phỏng vấn (hủy lịch, rút hồ sơ, báo NTD); nhà tuyển dụng đổi lịch thì ứng viên phải xác nhận lại.
+8. **Hạn nộp**: Tối đa 60 ngày kể từ hôm nay, áp dụng khi tạo, sửa và gia hạn tin.
+9. **Sửa tin**: Mọi chỉnh sửa phải được Admin duyệt lại. Tin đã có ứng viên thì không đổi được tiêu đề, ngành, khu vực, hình thức, mô hình, cấp bậc; ứng viên đã nộp được báo khi tin thay đổi.
+10. **Lượt xem**: Mỗi phiên truy cập chỉ tính 1 lượt xem cho một tin; Admin và chủ tin xem trước không được tính.
+11. **Độ phù hợp kỹ năng**: Tính theo tỉ lệ kỹ năng yêu cầu ứng viên đã có; tin không nêu kỹ năng thì không chấm phần trăm.
+12. **Thông báo realtime**: Thông báo mới được đẩy qua WebSocket (Laravel Reverb + Laravel Echo) lên kênh riêng tư `App.Models.User.{id}`; chỉ chủ tài khoản đăng ký nghe được kênh của mình. Chuông tăng số và hiện hộp thông báo ngay, không cần tải lại trang. Reverb tắt thì thông báo vẫn được lưu và hiện khi tải lại.
 
 ---
 

@@ -47,9 +47,9 @@ JobConnect đã có source và nhiều chức năng cơ bản trước khi anh e
 ### 3.1. Khách chưa đăng nhập
 
 - Xem trang chủ, thống kê và những tin đang công khai.
-- Tìm việc theo từ khóa, ngành, địa điểm, hình thức làm việc và mức lương.
-- Sắp xếp theo tin mới, lương hoặc hạn nộp; chuyển trang kết quả.
-- Xem chi tiết tin đã duyệt và còn hạn.
+- Tìm việc theo từ khóa, ngành, địa điểm, hình thức (toàn thời gian/bán thời gian/thực tập), mô hình làm việc (tại văn phòng/từ xa/kết hợp) và mức lương.
+- Sắp xếp theo tin mới (tin nổi bật lên đầu), lương hoặc hạn nộp; chuyển trang kết quả.
+- Xem chi tiết tin đã duyệt, còn hạn, của doanh nghiệp đã xác thực và đang hoạt động.
 - Đăng ký ứng viên hoặc nhà tuyển dụng, đăng nhập và đổi giao diện sáng/tối.
 
 Liên kết Ngành nghề và Công ty ở đầu trang dẫn đến các khu vực tương ứng trên trang chủ.
@@ -59,23 +59,25 @@ Liên kết Ngành nghề và Công ty ở đầu trang dẫn đến các khu v�
 - Xem tổng quan cá nhân.
 - Cập nhật họ tên, điện thoại, giới thiệu và kỹ năng.
 - Tải CV PDF/DOC/DOCX lên, đổi tên, chọn CV mặc định, mở/tải tệp và xóa CV khi được phép.
+- Tạo CV online ngay trên web (thông tin cá nhân, ảnh đại diện, mục tiêu, kỹ năng, kinh nghiệm, học vấn, dự án, chứng chỉ, hoạt động; chọn 4 màu mẫu), sửa nội dung, tạo bản sao, in hoặc lưu PDF từ trình duyệt.
+- Hệ thống đọc kỹ năng trong nội dung CV (PDF, DOCX, CV online) để tính % phù hợp và gợi ý việc; có nút thêm kỹ năng đọc được vào hồ sơ.
 - Lưu hoặc bỏ lưu việc làm; danh sách thuộc từng tài khoản.
 - Ứng tuyển bằng CV có sẵn hoặc tải CV mới ngay khi nộp.
 - Gửi thư ngỏ kèm hồ sơ.
-- Xem lịch sử, trạng thái và lịch phỏng vấn.
-- Rút hồ sơ còn ở trạng thái được phép rút.
+- Xem lịch sử, trạng thái và lịch phỏng vấn; xác nhận tham gia, xin đổi lịch (kèm lý do) hoặc từ chối phỏng vấn.
+- Rút hồ sơ khi nhà tuyển dụng chưa mở xem; rút rồi được nộp lại, tối đa 2 lần mỗi tin.
 
 ### 3.3. Nhà tuyển dụng
 
 - Đăng ký kèm hồ sơ công ty.
 - Xem tổng quan tuyển dụng của công ty mình.
-- Cập nhật tên, thành phố, quy mô, địa chỉ, website và giới thiệu công ty.
-- Tạo tin, sửa tin và gửi Admin duyệt.
-- Đóng tin, yêu cầu mở lại và gia hạn thêm 30 ngày từ giao diện.
+- Cập nhật tên, mã số thuế, thành phố, quy mô, địa chỉ, website và giới thiệu công ty (đổi tên/MST sau khi xác thực thì phải xác thực lại).
+- Tạo tin, sửa tin và gửi Admin duyệt; tin đã có ứng viên thì khóa các thông tin cốt lõi.
+- Đóng tin, yêu cầu mở lại và gia hạn thêm 30 ngày từ giao diện (hạn nộp tối đa 60 ngày kể từ hôm nay).
 - Xem hồ sơ ứng viên nộp vào tin của công ty mình, lọc theo tin và trạng thái.
-- Mở CV, cập nhật trạng thái xử lý và tiếp nhận thông tin liên hệ.
-- Tạo hoặc sửa lịch phỏng vấn trực tuyến/trực tiếp.
-- Cập nhật kết quả trúng tuyển hoặc chưa phù hợp.
+- Mở CV (hồ sơ tự chuyển Đã xem và mở thông tin liên hệ), cập nhật trạng thái theo quy trình một chiều.
+- Tạo hoặc sửa lịch phỏng vấn trực tuyến/trực tiếp; thấy ứng viên đã xác nhận, xin đổi lịch hay từ chối phỏng vấn.
+- Cập nhật kết quả trúng tuyển hoặc chưa phù hợp (kết quả cuối, không đổi lại).
 
 ### 3.4. Admin
 
@@ -149,13 +151,16 @@ Nên dùng tài khoản thử hoặc thực hiện trong lúc không có ngườ
 | Trạng thái | Ý nghĩa |
 |---|---|
 | `pending` | Chờ Admin duyệt |
-| `approved` | Đã duyệt; còn hạn mới công khai |
+| `approved` | Đã duyệt; công khai khi còn hạn, DN đã xác thực và NTD không bị khóa |
 | `closed` | Nhà tuyển dụng đã đóng tin |
 | `rejected` | Admin đã từ chối |
 
 - Tin mới tạo, tin sửa nội dung và tin yêu cầu mở lại đều phải chờ duyệt.
-- Gia hạn chỉ thay hạn nộp; không tự chuyển tin thành đã duyệt.
-- Chỉ tin `approved` và chưa hết hạn mới hiện trong tìm kiếm công khai và nhận ứng tuyển.
+- Gia hạn chỉ thay hạn nộp; không tự chuyển tin thành đã duyệt. Hạn nộp tối đa 60 ngày kể từ hôm nay (khi tạo, sửa, gia hạn).
+- Chỉ tin `approved`, chưa hết hạn, của doanh nghiệp **đã xác thực** và tài khoản NTD **không bị khóa** mới hiện công khai và nhận ứng tuyển.
+- Admin chỉ xác thực được doanh nghiệp đã khai mã số thuế, và chỉ duyệt tin của doanh nghiệp đã xác thực.
+- Tin đã có ứng viên thì không đổi được tiêu đề, ngành, khu vực, hình thức, mô hình, cấp bậc.
+- Admin có thể gắn **Nổi bật** cho tin đã duyệt.
 - Chủ tin và Admin có thể xem trước tin chưa công khai.
 - Nhà tuyển dụng chỉ được thao tác với tin và ứng viên thuộc công ty mình.
 
@@ -170,20 +175,26 @@ Nên dùng tài khoản thử hoặc thực hiện trong lúc không có ngườ
 | `rejected` | Chưa phù hợp |
 | `withdrawn` | Đã rút hồ sơ |
 
-- Một ứng viên không nộp lại cùng vị trí trong vòng 6 tháng, kể cả đã rút hồ sơ.
+- Mỗi tin chỉ có 1 hồ sơ đang xét của một ứng viên; rút hồ sơ thì được nộp lại, tối đa 2 lần nộp mỗi tin.
 - Chỉ hồ sơ còn `submitted` được rút.
-- Không tiếp tục xử lý hồ sơ đã rút.
+- Nhà tuyển dụng mở CV thì hồ sơ `submitted` tự chuyển `viewed` và ứng viên được báo.
+- Quy trình một chiều: `submitted` → `viewed` → `interview` → `accepted`/`rejected`; không quay lui; `accepted`, `rejected`, `withdrawn` là trạng thái cuối.
 - Liên hệ được hiển thị cho nhà tuyển dụng ở các trạng thái `viewed`, `interview`, `accepted`.
-- Nhãn chọn phía nhà tuyển dụng có thể là **Đã xem xét**, **Trúng tuyển**; phía ứng viên dùng nhãn như bảng trên.
-- Lịch phỏng vấn phải ở tương lai và có địa điểm hoặc đường dẫn.
+- Mời phỏng vấn phải qua form xếp lịch; lịch phải ở tương lai và có địa điểm hoặc đường dẫn. Từ chối thì lịch tự hủy, trúng tuyển thì lịch chuyển "Đã phỏng vấn".
+- Ứng viên xác nhận hoặc xin đổi lịch (bắt buộc lý do); nhà tuyển dụng đổi lịch thì ứng viên phải xác nhận lại.
+- Ứng viên từ chối phỏng vấn = rút khỏi vị trí: lịch chuyển Đã hủy, hồ sơ chuyển `withdrawn`, NTD nhận thông báo kèm lý do. Đây là cách duy nhất để ứng viên rút lui sau khi NTD đã xem hồ sơ.
+- Tin không nêu kỹ năng thì không chấm phần trăm phù hợp.
 
 ### CV và tài khoản
 
-- CV nhận PDF, DOC, DOCX; tối đa 5 MB.
+- CV nhận PDF, DOC, DOCX; tối đa 5 MB; lưu ở `storage/app/private/cvs`, chỉ tải qua `/cvs/{id}/download` có kiểm tra quyền.
 - CV đầu tiên là mặc định. Xóa CV mặc định chưa sử dụng sẽ chọn lại CV còn lại.
 - CV đã dùng ứng tuyển được giữ lại, không xóa qua chức năng quản lý CV.
 - Tên tệp upload được tạo riêng để các lần tải lên không ghi đè nhau.
 - Không được dùng hoặc sửa CV của người khác.
+- CV online (`file_type = online`) lưu nội dung ở cột `content` (JSON), không có tệp; xem qua cùng đường dẫn `/cvs/{id}/download` nên áp dụng chung quyền xem và quy tắc "mở CV = đã xem".
+- CV online đã dùng để ứng tuyển không sửa trực tiếp được, chỉ lưu thành CV mới, để nhà tuyển dụng luôn xem đúng bản đã nhận.
+- Ảnh đại diện trên CV online: JPG/PNG/WEBP tối đa 3 MB, được cắt vuông 400x400, lưu riêng tư ở `storage/app/private/cvs/photos`; xóa CV hoặc đổi ảnh thì xóa tệp ảnh cũ.
 - Email đăng ký không trùng; xác nhận mật khẩu phải khớp.
 - Người dùng không tự đăng ký vai trò Admin.
 - Tài khoản khóa không được đăng nhập hoặc tiếp tục dùng các chức năng được bảo vệ.
@@ -258,7 +269,7 @@ Số liệu ghi nhận sau khi nạp bộ mẫu ngày 24/10/2026:
 | Lượt lưu việc | 104 |
 | Bản ghi quyền theo vai trò | 32 |
 
-Đây là số liệu tại thời điểm kiểm tra. Số tin công khai sẽ giảm khi qua hạn; các số khác có thể thay đổi khi dùng và test web.
+Đây là số liệu tại thời điểm kiểm tra. Số tin công khai sẽ giảm khi qua hạn; chạy `php artisan jobconnect:refresh-demo` để gia hạn lại tin và lịch phỏng vấn mẫu. Từ ngày 10/12/2026, tin của 5 doanh nghiệp mẫu chưa xác thực chuyển về chờ duyệt; database đang dùng có **83 tin công khai** sau khi làm mới. Khi seed mới từ đầu, số liệu là 84 tin công khai, 137 hồ sơ, 20 lịch phỏng vấn, 83 lượt lưu việc.
 
 Các doanh nghiệp, hồ sơ và liên hệ bổ sung là dữ liệu giả lập. CV có tên, nội dung tiếng Việt và tệp PDF thật; không phải hồ sơ tìm việc thực tế.
 
@@ -287,15 +298,17 @@ Không dùng `migrate:fresh` để mở web hoặc sửa lỗi trên bản đang
 
 ## 9. Kiểm thử đã thực hiện
 
-Kết quả lần chạy đầy đủ gần nhất ngày 24/10/2026:
+Kết quả lần chạy đầy đủ gần nhất ngày 10/12/2026:
 
-**69 tests, 648 assertions, 0 errors, 0 failures.**
+**116 tests, 0 errors, 0 failures.**
 
 | File test | Phạm vi chính |
 |---|---|
 | `tests/Feature/JobConnectTest.php` | Tài khoản, tìm việc, CV, ứng tuyển, tin, phỏng vấn, Admin, lưu việc và quy trình đầu cuối |
 | `tests/Feature/ExpandedDemoSeederTest.php` | Bộ dữ liệu lớn, liên kết CV, phân trang, chạy seed lại và bảo toàn chỉnh sửa |
 | `tests/Feature/RolePermissionsTest.php` | Cấp/thu hồi quyền, URL trực tiếp, tạo/sửa lịch riêng, quyền Admin bắt buộc, quyền bị thiếu, điều hướng và tra người dùng |
+| `tests/Feature/ReviewFixesTest.php` | Các điểm sửa đợt 18/11 và luật mở CV = đã xem |
+| `tests/Feature/BusinessRulesTest.php` | Quy tắc nghiệp vụ đợt 10/12: NTD bị khóa, xác thực DN bằng MST, trạng thái một chiều, phản hồi lịch PV, lượt xem, sắp xếp lương, mô hình làm việc, hạn 60 ngày, tin nổi bật, khóa sửa tin, lệnh làm mới demo |
 
 Bộ tổng còn bao gồm các bài Example/Unit đang có trong dự án.
 
@@ -318,8 +331,8 @@ Ngoài PHPUnit, đã thử trên trình duyệt các phần: menu, sáng/tối, 
 1. FPT tạo tin mới → thấy **Chờ duyệt**.
 2. Admin duyệt → tin xuất hiện công khai.
 3. Ứng viên tìm tin, lưu việc và nộp CV.
-4. FPT xem hồ sơ, chọn **Đã xem xét** và lên lịch phỏng vấn.
-5. Ứng viên xem thời gian, hình thức và địa điểm/link trong lịch sử.
+4. FPT mở CV (hồ sơ tự chuyển **Đã xem xét**, hiện liên hệ) và lên lịch phỏng vấn.
+5. Ứng viên xem thời gian, hình thức và địa điểm/link trong lịch sử, bấm **Xác nhận tham gia**.
 6. FPT chọn **Trúng tuyển** → ứng viên thấy kết quả mới.
 7. Admin thử tắt/bật một quyền cập nhật và đối chiếu thao tác của vai trò đó.
 
@@ -353,8 +366,11 @@ Các đường dẫn bên dưới tính từ thư mục gốc `jobconnect-main`.
 | `database/migrations/` | Cấu trúc bảng, lưu việc, ứng tuyển lại và phân quyền |
 | `database/seeders/fixtures/expanded_demo.json` | Danh sách công ty, nhóm nghề, kỹ năng và ứng viên mở rộng |
 | `database/seeders/fixtures/expanded_cv_*.pdf` | 50 tệp CV minh họa để seeder sao chép |
-| `storage/app/public/cvs/` | Các tệp CV của bản cài đang chạy |
-| `public/storage` | Liên kết đến disk public để phục vụ tệp |
+| `storage/app/private/cvs/` | Các tệp CV của bản cài đang chạy (riêng tư, không truy cập trực tiếp qua URL) |
+| `public/storage` | Liên kết đến disk public (không còn chứa CV) |
+| `routes/console.php` | Lệnh `jobconnect:refresh-demo` gia hạn dữ liệu demo |
+| `app/Events/NotificationCreated.php`, `routes/channels.php` | Phát thông báo realtime lên kênh riêng tư của người nhận và kiểm tra quyền nghe kênh |
+| `public/js/realtime.js`, `public/vendor/realtime/` | Laravel Echo + pusher-js phía trình duyệt: nhận thông báo, cập nhật chuông, hiện hộp thông báo |
 | `scratch/jobconnect-local.ps1` | Điều phối nút chạy/dừng/test |
 | `scratch/setup_local.php` | Chuẩn bị database và migration khi khởi chạy local |
 | `storage/logs/laravel.log` | Log lỗi ứng dụng |
@@ -411,7 +427,7 @@ README đã được bổ sung thông tin chạy nhanh, nhưng vẫn còn một 
 ## 13. Những phần đã nâng cấp thêm và phạm vi hiện tại
 
 - **Quên / đặt lại / đổi mật khẩu:** Đã hoàn thiện luồng `/forgot-password`, `/reset-password/{token}` (dùng bảng `password_reset_tokens`) và `/account/password` cho tài khoản đang đăng nhập. (Chưa bật gửi email SMTP ra ngoài; ở môi trường local/test hiển thị link đặt lại an toàn khi cấu hình dev/local.)
-- **Trung tâm thông báo nội bộ (`user_notifications`):** Đã có chuông thông báo trên header và trang `/notifications`; tự động thông báo khi có ứng tuyển mới, cập nhật trạng thái/lịch phỏng vấn, và khi Admin duyệt hoặc từ chối tin. (Chưa gửi email/SMS ra ngoài.)
+- **Trung tâm thông báo nội bộ (`user_notifications`):** Đã có chuông thông báo trên header và trang `/notifications`; tự động thông báo khi có ứng tuyển mới, cập nhật trạng thái/lịch phỏng vấn, và khi Admin duyệt hoặc từ chối tin. (Chưa gửi email/SMS ra ngoài.) Từ 12/12/2026 thông báo được đẩy **realtime** qua Laravel Reverb (WebSocket), không cần tải lại trang.
 - **Xóa tin & sửa/xóa ngành:** Đã bổ sung thao tác xóa tin cho nhà tuyển dụng (`jobs.delete`), cập nhật và xóa ngành nghề rỗng cho Admin (`categories.update`, `categories.delete`), kèm trang thống kê biểu đồ SVG và ghi chú lý do từ chối tin (`rejection_note`).
 - **Tải CV có kiểm soát quyền (`/cvs/{id}/download`):** Chỉ chủ sở hữu CV, Admin, hoặc nhà tuyển dụng có đơn ứng tuyển sử dụng CV đó mới tải được tệp.
 - **Công ty công khai & xác thực doanh nghiệp:** Đã có danh bạ `/companies`, trang hồ sơ `/companies/{slug}` và nút Admin cấp/gỡ huy hiệu xác thực công ty (`is_verified`).
@@ -431,7 +447,14 @@ README đã được bổ sung thông tin chạy nhanh, nhưng vẫn còn một 
 | Mở rộng ngày 24/10 | Thêm bộ công ty/tin/ứng viên/CV/hoạt động; đối chiếu giữ dữ liệu cũ; sửa phân trang khi nhiều kết quả |
 | Phân quyền ngày 24/10 | Thêm trang Admin xem/cập nhật quyền theo role, tra quyền người dùng, lưu database và kiểm tra ở server |
 | Nâng cấp toàn diện (13/11) | Thêm `JobMatchingService`, Notification Center (`user_notifications`), Công ty `/companies` + Admin xác thực, Quên/Đặt lại/Đổi mật khẩu, `CvDownloadController` bảo mật, Xóa tin + Xuất CSV + Lý do từ chối tin + Sửa/Xóa ngành + Biểu đồ SVG + Lọc kinh nghiệm + `ActiveUserMiddleware` + Rà soát & sửa các điểm bất hợp lý (lọc `job_id` query, giao thoa khoảng lương, trạng thái hồ sơ đã rút/tin quá hạn, prefill lịch phỏng vấn & vai trò đăng ký NTD, đồng bộ trạng thái lưu việc trên trang công ty) |
-| Kiểm tra hoàn tất gần nhất | **80 bài test, 761 assertions đều qua (100% pass)** trong bộ PHPUnit (`UpgradedFeaturesTest` + `RolePermissionsTest` + `ExpandedDemoSeederTest` + `JobConnectTest` + `ExampleTest`) |
+| Rà soát 18/11 | Sửa 20 điểm bất hợp lý (slug trùng, lương, hạn nộp, trạng thái hồ sơ, CV hồ sơ đã rút, quay lại trang sau đăng nhập, giới hạn đăng nhập...), xem `KICH_BAN_TEST_WEB.md` |
+| Quy tắc nghiệp vụ 10/12 | Ẩn tin/công ty của NTD bị khóa; CV lưu riêng tư; mở CV = đã xem; trạng thái hồ sơ một chiều; lượt xem theo phiên; sửa sắp xếp lương; tách mô hình làm việc; bỏ % cho tin không nêu kỹ năng; hạn nộp tối đa 60 ngày; nộp lại sau khi rút (tối đa 2 lần); ứng viên phản hồi lịch PV; xác thực DN bằng mã số thuế; tin nổi bật; khóa thông tin cốt lõi khi tin có ứng viên; lệnh `jobconnect:refresh-demo` |
+| Từ chối phỏng vấn 10/12 | Tách "xin đổi lịch" và "từ chối phỏng vấn"; từ chối thì hủy lịch, rút hồ sơ, báo NTD |
+| Realtime 12/12 | Cài Laravel Reverb (WebSocket, cổng 6001); thông báo đẩy tức thì qua kênh riêng tư; nút chạy/dừng tự bật/tắt Reverb; Reverb tắt thì web vẫn chạy |
+| Kiểm tra hoàn tất (12/12) | **116 bài test đều qua** (thêm `ReviewFixesTest`, `BusinessRulesTest`, `RealtimeNotificationTest`) |
+| Đọc kỹ năng từ CV & bảo mật 13/12 | Đọc kỹ năng trong CV PDF/DOCX (`CvSkillExtractor`, từ đồng nghĩa ở `config/skill_aliases.php`) dùng cho % phù hợp và gợi ý việc; quên mật khẩu gửi email thật; chặn mật khẩu yếu, giới hạn đăng ký; đổi mật khẩu thì đăng xuất thiết bị khác; NTD chưa có công ty được đưa về form tạo công ty |
+| CV online 13/12 | Trình tạo CV online (`CvBuilderController`, `SaveOnlineCvRequest`, `CvPhotoService`): điền theo mục, ảnh đại diện, 4 màu mẫu, sửa/bản sao, in/lưu PDF; CV đã nộp chỉ lưu thành bản mới |
+| Kiểm tra hoàn tất gần nhất (13/12) | **150 bài test đều qua** (thêm `CvSkillExtractionTest`, `SecurityHardeningTest`, `OnlineCvBuilderTest`) |
 
 ## 15. Khi tiếp tục làm dự án
 

@@ -45,7 +45,7 @@
     <div style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: var(--radius-md); padding: 14px 20px; margin-bottom: 24px; display: flex; align-items: center; gap: 14px; color: #1e40af; font-size: 0.88rem;">
       <i class="fa-solid fa-shield-halved" style="font-size: 1.3rem;"></i>
       <div>
-        <strong>Chính sách bảo mật hồ sơ:</strong> Số điện thoại và Email của ứng viên được ẩn khi ở trạng thái <em>"Đã nộp hồ sơ"</em>. Thông tin liên hệ sẽ tự động mở khóa ngay khi Nhà tuyển dụng thực hiện thao tác duyệt (Xem xét, Mời phỏng vấn, Trúng tuyển).
+        <strong>Chính sách bảo mật hồ sơ:</strong> Số điện thoại và Email của ứng viên được ẩn khi ở trạng thái <em>"Đã nộp hồ sơ"</em>. Khi bạn mở CV, hồ sơ tự chuyển sang <em>"NTD đã xem"</em>, ứng viên nhận thông báo và thông tin liên hệ được mở khóa. Hồ sơ chỉ đi tiếp theo quy trình (Đã xem → Phỏng vấn → Trúng tuyển / Chưa phù hợp); đã có kết quả thì không đổi lại được.
       </div>
     </div>
 
@@ -71,9 +71,14 @@
                       {{ $app->user->name }}
                     </h3>
                     @if($app->match_analysis && $app->match_analysis['total_required'] > 0)
-                      <span class="match-badge {{ $app->match_analysis['tier_class'] }}" title="Khớp {{ $app->match_analysis['matched']->count() }}/{{ $app->match_analysis['total_required'] }} kỹ năng yêu cầu">
+                      <span class="match-badge {{ $app->match_analysis['tier_class'] }}" title="Khớp {{ $app->match_analysis['matched']->count() }}/{{ $app->match_analysis['total_required'] }} kỹ năng yêu cầu (hồ sơ ứng viên + nội dung CV đã nộp)">
                         Khớp {{ $app->match_analysis['score'] }}% kỹ năng
                       </span>
+                      @if($app->match_analysis['from_cv']->isNotEmpty())
+                        <span class="skill-pill is-matched" title="Kỹ năng đọc được từ CV đã nộp: {{ $app->match_analysis['from_cv']->pluck('name')->join(', ') }}">
+                          <i class="fa-solid fa-file-lines"></i> +{{ $app->match_analysis['from_cv']->count() }} từ CV
+                        </span>
+                      @endif
                     @endif
                   </div>
                   <div style="font-size: 0.88rem; color: var(--text-muted);">
@@ -89,19 +94,20 @@
                   <span class="job-tag badge-gray" style="font-size: 0.85rem; padding: 6px 14px; font-weight: 600;">
                     <i class="fa-solid fa-ban" style="margin-right: 4px;"></i> Đã rút hồ sơ
                   </span>
+                @elseif($app->isFinal())
+                  <span class="job-tag {{ $app->status_color }}" style="font-size: 0.85rem; padding: 6px 14px; font-weight: 600;">
+                    <i class="fa-solid fa-flag-checkered" style="margin-right: 4px;"></i> {{ $app->status_label }}
+                  </span>
                 @else
                   <form action="{{ route('employer.applications.status', $app->id) }}" method="POST" style="display: inline;">
                     @csrf
-                    <select name="status" onchange="this.form.submit()" style="padding: 6px 12px; border: 1px solid var(--border-color); border-radius: var(--radius-sm); font-size: 0.85rem; font-weight: 600; background: #f8fafc; outline: none;">
-                      @if($app->status === 'submitted')
-                        <option value="submitted" selected>Chưa duyệt</option>
-                      @endif
-                      <option value="viewed" {{ $app->status === 'viewed' ? 'selected' : '' }}>Đã xem xét</option>
-                      @if($app->interview)
-                        <option value="interview" {{ $app->status === 'interview' ? 'selected' : '' }}>Mời phỏng vấn</option>
-                      @endif
-                      <option value="accepted" {{ $app->status === 'accepted' ? 'selected' : '' }}>Trúng tuyển</option>
-                      <option value="rejected" {{ $app->status === 'rejected' ? 'selected' : '' }}>Chưa phù hợp</option>
+                    <select name="status" data-current="{{ $app->status }}"
+                            onchange="if (['accepted', 'rejected'].includes(this.value) && ! confirm('Kết quả này là cuối cùng và sẽ được báo cho ứng viên. Tiếp tục?')) { this.value = this.dataset.current; return; } this.form.submit()"
+                            style="padding: 6px 12px; border: 1px solid var(--border-color); border-radius: var(--radius-sm); font-size: 0.85rem; font-weight: 600; background: #f8fafc; outline: none;">
+                      <option value="{{ $app->status }}" selected>{{ ['submitted' => 'Chưa xem', 'viewed' => 'Đã xem xét', 'interview' => 'Mời phỏng vấn'][$app->status] ?? $app->status_label }}</option>
+                      @foreach($app->nextStatusesForEmployer() as $next)
+                        <option value="{{ $next }}">{{ ['viewed' => 'Đã xem xét', 'accepted' => 'Trúng tuyển', 'rejected' => 'Chưa phù hợp'][$next] }}</option>
+                      @endforeach
                     </select>
                   </form>
 
@@ -135,7 +141,7 @@
                 @else
                   <span style="color: #94a3b8; font-weight: 500;">
                     <i class="fa-solid fa-lock" style="color: #ef4444; margin-right: 6px;"></i>
-                    {{ $app->user->phone ? Str::mask($app->user->phone, '*', 3) : 'Chưa cập nhật' }} <span style="font-size: 0.75rem; color: #f59e0b;">(Duyệt để xem)</span>
+                    {{ $app->user->phone ? Str::mask($app->user->phone, '*', 3) : 'Chưa cập nhật' }} <span style="font-size: 0.75rem; color: #f59e0b;">(Mở CV để xem)</span>
                   </span>
                 @endif
               </div>
@@ -150,7 +156,7 @@
                 @else
                   <span style="color: #94a3b8; font-weight: 500;">
                     <i class="fa-solid fa-lock" style="color: #ef4444; margin-right: 6px;"></i>
-                    {{ Str::mask($app->user->email, '*', 3, 6) }} <span style="font-size: 0.75rem; color: #f59e0b;">(Duyệt để xem)</span>
+                    {{ Str::mask($app->user->email, '*', 3, 6) }} <span style="font-size: 0.75rem; color: #f59e0b;">(Mở CV để xem)</span>
                   </span>
                 @endif
               </div>
@@ -198,6 +204,12 @@
                 <span style="font-size: 0.8rem; background: #ffffff; padding: 2px 8px; border-radius: var(--radius-full); border: 1px solid #fef3c7;">
                   {{ match($app->interview->status) { 'scheduled' => 'Đã lên lịch', 'completed' => 'Đã phỏng vấn', 'cancelled' => 'Đã hủy', default => $app->interview->status } }}
                 </span>
+                @if($app->interview->status === 'scheduled' || $app->interview->candidate_response === 'declined')
+                  <div style="flex-basis: 100%; font-weight: 600; color: {{ match($app->interview->candidate_response) { 'confirmed' => '#047857', 'reschedule' => '#c2410c', 'declined' => '#b91c1c', default => '#92400e' } }};">
+                    <i class="fa-solid fa-user-check"></i> {{ $app->interview->candidate_response_label }}
+                    @if($app->interview->candidate_note) — "{{ $app->interview->candidate_note }}" @endif
+                  </div>
+                @endif
               </div>
             @endif
 

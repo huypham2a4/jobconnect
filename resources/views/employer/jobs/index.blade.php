@@ -51,7 +51,7 @@
                       {{ $job->title }}
                     </a>
                     <span style="font-size: 0.8rem; color: var(--text-light);">
-                      Hình thức: {{ $job->type_label }}
+                      Hình thức: {{ $job->type_label }} · {{ $job->work_mode_label }} · Hạn: {{ $job->deadline?->format('d/m/Y') }}
                     </span>
                     @if($job->status === 'rejected' && $job->rejection_note)
                       <div style="margin-top: 6px; font-size: 0.78rem; color: #b91c1c; background: #fef2f2; border: 1px solid #fecaca; padding: 4px 8px; border-radius: 6px;">
@@ -122,7 +122,7 @@
                       <form action="{{ route('employer.jobs.renew', $job->id) }}" method="POST" style="display: inline;">
                         @csrf
                         <input type="hidden" name="extend_days" value="30">
-                        <button type="submit" class="btn-login" style="padding: 6px 12px; font-size: 0.82rem; background: #ecfdf5; border: 1px solid #a7f3d0; color: #047857;" title="Gia hạn thêm 30 ngày">
+                        <button type="submit" class="btn-login" style="padding: 6px 12px; font-size: 0.82rem; background: #ecfdf5; border: 1px solid #a7f3d0; color: #047857;" title="Gia hạn thêm 30 ngày (hạn nộp tối đa {{ \App\Models\JobPost::MAX_OPEN_DAYS }} ngày kể từ hôm nay)">
                           <i class="fa-solid fa-clock-rotate-left"></i> Gia hạn
                         </button>
                       </form>

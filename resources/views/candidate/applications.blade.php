@@ -113,6 +113,52 @@
                     <em>Ghi chú từ HR: {{ $app->interview->note }}</em>
                   </div>
                 @endif
+
+                <!-- Phản hồi lịch phỏng vấn -->
+                <div style="margin-top: 14px; padding-top: 12px; border-top: 1px dashed #fde68a;">
+                  @if($app->interview->candidate_response)
+                    <div style="font-size: 0.88rem; font-weight: 600; color: {{ $app->interview->candidate_response === 'confirmed' ? '#047857' : '#b91c1c' }}; margin-bottom: 8px;">
+                      <i class="fa-solid {{ $app->interview->candidate_response === 'confirmed' ? 'fa-circle-check' : 'fa-clock-rotate-left' }}"></i>
+                      {{ $app->interview->candidate_response === 'confirmed' ? 'Bạn đã xác nhận tham gia' : 'Bạn đã xin đổi lịch, chờ nhà tuyển dụng xếp lịch mới' }}
+                      @if($app->interview->candidate_note) — "{{ $app->interview->candidate_note }}" @endif
+                    </div>
+                  @endif
+                  @if($app->interview->canBeAnsweredByCandidate())
+                    <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-start;">
+                      @if($app->interview->candidate_response !== 'confirmed')
+                        <form action="{{ route('candidate.applications.interview.respond', $app->id) }}" method="POST">
+                          @csrf
+                          <input type="hidden" name="response" value="confirmed">
+                          <button type="submit" class="btn-search" style="padding: 8px 16px; font-size: 0.85rem;"><i class="fa-solid fa-check"></i> Xác nhận tham gia</button>
+                        </form>
+                      @endif
+                      @if($app->interview->candidate_response !== 'reschedule')
+                        <form action="{{ route('candidate.applications.interview.respond', $app->id) }}" method="POST" style="display: flex; gap: 8px; flex-wrap: wrap;">
+                          @csrf
+                          <input type="hidden" name="response" value="reschedule">
+                          <input type="text" name="candidate_note" required maxlength="500" placeholder="Lý do / thời gian bạn có thể tham gia" style="padding: 8px 12px; border: 1px solid #fde68a; border-radius: var(--radius-sm); font-size: 0.85rem; min-width: 240px;">
+                          <button type="submit" class="btn-login" style="padding: 8px 16px; font-size: 0.85rem; background: #fffbeb; border: 1px solid #fde68a; color: #b45309;"><i class="fa-solid fa-calendar-days"></i> Xin đổi lịch</button>
+                        </form>
+                      @endif
+                    </div>
+                    <details style="margin-top: 10px; font-size: 0.85rem;">
+                      <summary style="cursor: pointer; color: #e11d48; font-weight: 600;"><i class="fa-solid fa-calendar-xmark"></i> Không muốn tiếp tục với vị trí này?</summary>
+                      <form action="{{ route('candidate.applications.interview.respond', $app->id) }}" method="POST" onsubmit="return confirm('Từ chối phỏng vấn sẽ hủy lịch và rút hồ sơ của bạn khỏi vị trí này. Không thể hoàn tác. Tiếp tục?')" style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px;">
+                        @csrf
+                        <input type="hidden" name="response" value="declined">
+                        <input type="text" name="candidate_note" maxlength="500" placeholder="Lý do (không bắt buộc), ví dụ: đã nhận việc nơi khác" style="padding: 8px 12px; border: 1px solid #fecaca; border-radius: var(--radius-sm); font-size: 0.85rem; min-width: 280px;">
+                        <button type="submit" class="btn-login" style="padding: 8px 16px; font-size: 0.85rem; background: #fff1f2; border: 1px solid #fecaca; color: #e11d48;"><i class="fa-solid fa-user-xmark"></i> Từ chối phỏng vấn</button>
+                      </form>
+                    </details>
+                  @endif
+                </div>
+              </div>
+            @endif
+
+            @if($app->status === 'withdrawn' && $app->interview?->candidate_response === 'declined')
+              <div style="background: #fff1f2; border: 1px solid #fecaca; border-radius: var(--radius-sm); padding: 10px 14px; font-size: 0.88rem; color: #b91c1c;">
+                <i class="fa-solid fa-user-xmark"></i> Bạn đã từ chối lịch phỏng vấn {{ $app->interview->interview_date?->format('H:i, d/m/Y') }}
+                @if($app->interview->candidate_note) — "{{ $app->interview->candidate_note }}" @endif
               </div>
             @endif
 

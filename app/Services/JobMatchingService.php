@@ -2,25 +2,38 @@
 
 namespace App\Services;
 
+use App\Models\Cv;
 use App\Models\JobPost;
+use App\Models\Skill;
 use App\Models\User;
 use Illuminate\Support\Collection;
 
+/**
+ * Tính độ phù hợp kỹ năng giữa ứng viên và tin tuyển dụng.
+ *
+ * Kỹ năng của ứng viên = kỹ năng tự khai trong hồ sơ + kỹ năng hệ thống đọc được từ tệp CV
+ * (CV nộp kèm hồ sơ, hoặc CV mặc định khi ứng viên đang xem tin).
+ * Công thức: % phù hợp = số kỹ năng tin yêu cầu mà ứng viên có / tổng số kỹ năng tin yêu cầu × 100.
+ */
 class JobMatchingService
 {
+    public function __construct(protected CvSkillExtractor $cvSkills) {}
+
     /**
      * Calculate skill compatibility between a candidate and a job post.
      *
      * @return array{
-     *     score: int,
-     *     matched: Collection<int, \App\Models\Skill>,
-     *     missing: Collection<int, \App\Models\Skill>,
+     *     score: int|null,
+     *     matched: Collection<int, Skill>,
+     *     missing: Collection<int, Skill>,
+     *     from_cv: Collection<int, Skill>,
      *     total_required: int,
+     *     cv_title: string|null,
      *     tier: string,
      *     tier_class: string
      * }
      */
-    public function analyze(User $candidate, JobPost $job): array
+    public function analyze(User $candidate, JobPost $job, ?Cv $cv = null): array
     {
         $candidateSkills = $candidate->relationLoaded('skills')
             ? $candidate->skills
@@ -30,22 +43,29 @@ class JobMatchingService
             ? $job->skills
             : $job->skills()->get();
 
-        $candidateSkillIds = $candidateSkills->pluck('id')->flip();
+        $profileSkillIds = $candidateSkills->pluck('id')->map(fn ($id): int => (int) $id)->flip();
+        $cvSkillIds = collect($cv ? $this->cvSkills->skillIdsFor($cv) : [])->flip();
+        $hasSkill = fn (Skill $skill): bool => $profileSkillIds->has($skill->id) || $cvSkillIds->has($skill->id);
         $totalRequired = $jobSkills->count();
 
         if ($totalRequired === 0) {
+            // Tin không nêu kỹ năng cụ thể thì không có cơ sở chấm điểm -> không hiển thị phần trăm.
             return [
-                'score' => $candidateSkills->isNotEmpty() ? 100 : 0,
+                'score' => null,
                 'matched' => collect(),
                 'missing' => collect(),
+                'from_cv' => collect(),
                 'total_required' => 0,
-                'tier' => $candidateSkills->isNotEmpty() ? 'Sẵn sàng ứng tuyển' : 'Chưa cập nhật kỹ năng',
-                'tier_class' => $candidateSkills->isNotEmpty() ? 'match-badge--mid' : 'match-badge--low',
+                'cv_title' => $cv?->title,
+                'tier' => 'Tin không yêu cầu kỹ năng cụ thể',
+                'tier_class' => 'match-badge--soft',
             ];
         }
 
-        $matched = $jobSkills->filter(fn ($skill) => $candidateSkillIds->has($skill->id))->values();
-        $missing = $jobSkills->reject(fn ($skill) => $candidateSkillIds->has($skill->id))->values();
+        $matched = $jobSkills->filter($hasSkill)->values();
+        $missing = $jobSkills->reject($hasSkill)->values();
+        // Kỹ năng chỉ có trong CV, ứng viên chưa khai trong hồ sơ: hiển thị riêng để minh bạch nguồn gốc.
+        $fromCv = $matched->reject(fn (Skill $skill): bool => $profileSkillIds->has($skill->id))->values();
         $score = (int) round(($matched->count() / $totalRequired) * 100);
 
         [$tier, $tierClass] = match (true) {
@@ -59,28 +79,34 @@ class JobMatchingService
             'score' => $score,
             'matched' => $matched,
             'missing' => $missing,
+            'from_cv' => $fromCv,
             'total_required' => $totalRequired,
+            'cv_title' => $cv?->title,
             'tier' => $tier,
             'tier_class' => $tierClass,
         ];
     }
 
     /**
-     * Recommend top active job posts ranked by candidate skill match.
+     * Recommend top active job posts ranked by candidate skill match (hồ sơ + CV mặc định).
      *
      * @return Collection<int, array{job: JobPost, analysis: array}>
      */
     public function recommendForCandidate(User $candidate, int $limit = 4): Collection
     {
-        $candidate->loadMissing('skills');
+        $candidate->loadMissing(['skills', 'primaryCv']);
+        $primaryCv = $candidate->primaryCv;
 
-        if ($candidate->skills->isEmpty()) {
+        $candidateSkillIds = $candidate->skills->pluck('id')
+            ->merge($primaryCv ? $this->cvSkills->skillIdsFor($primaryCv) : [])
+            ->unique()
+            ->all();
+
+        if ($candidateSkillIds === []) {
             return collect();
         }
 
-        $candidateSkillIds = $candidate->skills->pluck('id')->all();
-
-        $jobs = JobPost::with(['company', 'category', 'location', 'skills'])
+        $jobs = JobPost::with(['company.user', 'category', 'location', 'skills'])
             ->active()
             ->whereHas('skills', fn ($q) => $q->whereIn('skills.id', $candidateSkillIds))
             ->latest()
@@ -89,7 +115,7 @@ class JobMatchingService
 
         return $jobs->map(fn (JobPost $job) => [
             'job' => $job,
-            'analysis' => $this->analyze($candidate, $job),
+            'analysis' => $this->analyze($candidate, $job, $primaryCv),
         ])
             ->filter(fn (array $item) => $item['analysis']['matched']->isNotEmpty())
             ->sortByDesc(fn (array $item) => ($item['analysis']['score'] * 1000) + ($item['job']->is_featured ? 100 : 0) + $item['analysis']['matched']->count())

@@ -125,6 +125,7 @@ class DatabaseSeeder extends Seeder
             'size' => '1000+ nhân viên',
             'description' => 'Tập đoàn công nghệ hàng đầu Đông Nam Á, tiên phong chuyển đổi số và phát triển phần mềm toàn cầu.',
             'is_verified' => true,
+            'tax_code' => '0300000001', // Mã số thuế minh họa, không phải của doanh nghiệp thật.
         ]);
 
         $compVng = Company::create([
@@ -138,6 +139,7 @@ class DatabaseSeeder extends Seeder
             'size' => '1000+ nhân viên',
             'description' => 'Kỳ lân công nghệ đầu tiên tại Việt Nam, sở hữu hệ sinh thái Zalo, Zing MP3, game online và cloud.',
             'is_verified' => true,
+            'tax_code' => '0300000002', // Mã số thuế minh họa, không phải của doanh nghiệp thật.
         ]);
 
         $compMomo = Company::create([
@@ -151,6 +153,7 @@ class DatabaseSeeder extends Seeder
             'size' => '500-1000 nhân viên',
             'description' => 'Nền tảng thanh toán và siêu ứng dụng tài chính số phổ biến số 1 tại Việt Nam.',
             'is_verified' => true,
+            'tax_code' => '0300000003', // Mã số thuế minh họa, không phải của doanh nghiệp thật.
         ]);
 
         $compViettel = Company::create([
@@ -164,6 +167,7 @@ class DatabaseSeeder extends Seeder
             'size' => '1000+ nhân viên',
             'description' => 'Tập đoàn Công nghiệp - Viễn thông Quân đội, dẫn đầu giải pháp số và hạ tầng đám mây quốc gia.',
             'is_verified' => true,
+            'tax_code' => '0300000004', // Mã số thuế minh họa, không phải của doanh nghiệp thật.
         ]);
 
         $compShopee = Company::create([
@@ -177,6 +181,7 @@ class DatabaseSeeder extends Seeder
             'size' => '1000+ nhân viên',
             'description' => 'Sàn thương mại điện tử hàng đầu khu vực, kiến tạo trải nghiệm mua sắm trực tuyến toàn diện.',
             'is_verified' => true,
+            'tax_code' => '0300000005', // Mã số thuế minh họa, không phải của doanh nghiệp thật.
         ]);
 
         // 5. Tạo Danh mục (Categories)
@@ -349,7 +354,8 @@ class DatabaseSeeder extends Seeder
                 'salary_min' => 35000000,
                 'salary_max' => 55000000,
                 'salary_negotiable' => false,
-                'type' => 'remote',
+                'type' => 'full-time',
+                'work_mode' => 'remote',
                 'experience_level' => 'senior',
                 'status' => 'approved',
                 'is_featured' => true,

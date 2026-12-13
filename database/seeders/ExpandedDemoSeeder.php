@@ -97,7 +97,8 @@ class ExpandedDemoSeeder extends Seeder
                 'address' => 'Văn phòng minh họa tại '.$location->name, 'city' => $location->name,
                 'size' => ['10-50 nhân viên', '50-100 nhân viên', '100-500 nhân viên', '500-1000 nhân viên'][$index % 4],
                 'description' => $name.' xây dựng sản phẩm và dịch vụ số, chú trọng đào tạo, phối hợp đội nhóm và phát triển nhân sự. Đây là doanh nghiệp giả lập phục vụ trải nghiệm đồ án JobConnect.',
-                'is_verified' => $index % 4 !== 0,
+                // Mã số thuế minh họa (không phải của doanh nghiệp thật); 1/4 doanh nghiệp chờ Admin xác thực.
+                'tax_code' => '03100000'.$number, 'is_verified' => $index % 4 !== 0,
             ]);
         }
 
@@ -110,7 +111,8 @@ class ExpandedDemoSeeder extends Seeder
         $levels = ['intern', 'fresher', 'junior', 'middle', 'senior', 'lead', 'all'];
         $labels = ['Thực tập', 'Mới tốt nghiệp', 'Junior', 'Middle', 'Senior', 'Trưởng nhóm', 'Nhiều cấp độ'];
         $salaries = [[3, 6], [8, 13], [12, 18], [18, 28], [28, 40], [42, 60], [10, 20]];
-        $types = ['full-time', 'hybrid', 'remote', 'part-time'];
+        $types = ['full-time', 'full-time', 'part-time'];
+        $workModes = ['onsite', 'hybrid', 'remote', 'onsite'];
         $jobs = [];
 
         for ($index = 0; $index < 120; $index++) {
@@ -120,11 +122,14 @@ class ExpandedDemoSeeder extends Seeder
             $company = $companies[$index % count($companies)];
             $role = $profile['roles'][intdiv($batch, 3) % count($profile['roles'])];
             $type = $levels[$levelIndex] === 'intern' ? 'internship' : $types[($batch + $index % 3) % count($types)];
-            $location = $type === 'remote'
+            $workMode = $workModes[($batch + $index % 3) % count($workModes)];
+            $location = $workMode === 'remote'
                 ? $catalog['locations']['remote']
                 : collect($catalog['locations'])->firstWhere('name', $company->city);
             $location ??= $catalog['locations']['hcm'];
             $status = match (true) {
+                // Doanh nghiệp chưa xác thực thì tin chỉ ở trạng thái chờ duyệt.
+                $index < 100 && ! $company->is_verified => 'pending',
                 $index < 100 => 'approved',
                 $index < 110 => 'pending',
                 $index < 116 => 'closed',
@@ -139,7 +144,7 @@ class ExpandedDemoSeeder extends Seeder
                 'benefits' => "Được hướng dẫn và đào tạo theo lộ trình công việc.\nThưởng theo kết quả, hỗ trợ thiết bị làm việc và hoạt động đội nhóm.\nLịch làm việc thống nhất theo hình thức tuyển dụng và nhu cầu dự án.",
                 'salary_min' => $negotiable ? null : $salaries[$levelIndex][0] * 1000000,
                 'salary_max' => $negotiable ? null : $salaries[$levelIndex][1] * 1000000,
-                'salary_negotiable' => $negotiable, 'type' => $type, 'experience_level' => $levels[$levelIndex],
+                'salary_negotiable' => $negotiable, 'type' => $type, 'work_mode' => $workMode, 'experience_level' => $levels[$levelIndex],
                 'status' => $status, 'is_featured' => $index % 5 === 0,
                 'deadline' => $index >= 96 && $index < 100 ? now()->subDays(3)->toDateString() : now()->addDays(7 + $index % 50)->toDateString(),
                 'views_count' => 40 + ($index * 43) % 1800,
@@ -189,8 +194,8 @@ class ExpandedDemoSeeder extends Seeder
             if ($cv === null) {
                 continue;
             }
-            if (Storage::disk('public')->missing($path)) {
-                if (! Storage::disk('public')->put($path, file_get_contents($this->fixturePath($index)))) {
+            if (Storage::disk(Cv::DISK)->missing($path)) {
+                if (! Storage::disk(Cv::DISK)->put($path, file_get_contents($this->fixturePath($index)))) {
                     throw new RuntimeException('Không thể lưu CV mẫu: '.$path);
                 }
             }

@@ -66,6 +66,11 @@
 
                 <td style="padding: 16px; font-weight: 600; color: var(--text-main);">
                   {{ $job->company ? $job->company->name : 'N/A' }}
+                  @if($job->company && ! $job->company->is_verified)
+                    <div style="font-size: 0.75rem; font-weight: 600; color: #b45309;"><i class="fa-solid fa-triangle-exclamation"></i> DN chưa xác thực</div>
+                  @elseif($job->company && ! $job->company->user?->is_active)
+                    <div style="font-size: 0.75rem; font-weight: 600; color: #b91c1c;"><i class="fa-solid fa-lock"></i> Tài khoản NTD bị khóa</div>
+                  @endif
                 </td>
 
                 <td style="padding: 16px; color: var(--text-muted);">
@@ -108,6 +113,15 @@
                         @csrf
                         <button type="submit" class="btn-login" style="padding: 4px 10px; font-size: 0.8rem; background: #ecfdf5; border: 1px solid #a7f3d0; color: #047857;" title="Phê duyệt tin">
                           <i class="fa-solid fa-check"></i> Duyệt
+                        </button>
+                      </form>
+                    @endif
+
+                    @if($job->status === 'approved' || $job->is_featured)
+                      <form action="{{ route('admin.jobs.feature', $job->id) }}" method="POST">
+                        @csrf
+                        <button type="submit" class="btn-login" style="padding: 4px 10px; font-size: 0.8rem; background: {{ $job->is_featured ? '#fffbeb' : '#f8fafc' }}; border: 1px solid {{ $job->is_featured ? '#fde68a' : 'var(--border-color)' }}; color: #b45309;" title="{{ $job->is_featured ? 'Bỏ gắn nổi bật' : 'Gắn nổi bật (ưu tiên trên trang chủ và danh sách việc làm)' }}">
+                          <i class="fa-{{ $job->is_featured ? 'solid' : 'regular' }} fa-star"></i> {{ $job->is_featured ? 'Bỏ nổi bật' : 'Nổi bật' }}
                         </button>
                       </form>
                     @endif

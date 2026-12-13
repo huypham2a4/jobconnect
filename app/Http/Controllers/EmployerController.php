@@ -2,47 +2,65 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\ApplicationStatus;
+use App\Http\Requests\Employer\InviteInterviewRequest;
+use App\Http\Requests\Employer\JobPostRequest;
+use App\Http\Requests\Employer\UpdateApplicationStatusRequest;
+use App\Http\Requests\Employer\UpdateCompanyRequest;
 use App\Models\Application;
 use App\Models\Category;
 use App\Models\Company;
 use App\Models\Interview;
 use App\Models\JobPost;
 use App\Models\Location;
-use App\Models\RolePermission;
 use App\Models\Skill;
 use App\Models\UserNotification;
 use App\Services\JobMatchingService;
 use Carbon\Carbon;
+use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
+use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class EmployerController extends Controller
 {
+    /**
+     * Công ty của nhà tuyển dụng đang đăng nhập.
+     * Chưa có hồ sơ doanh nghiệp thì chuyển sang trang nhập thông tin (không tự tạo dữ liệu trong request GET).
+     */
     protected function getEmployerCompany(): Company
     {
-        $user = Auth::user();
-        if (! $user->company) {
-            // Tự động tạo công ty nếu chưa có
-            $company = Company::create([
-                'user_id' => $user->id,
-                'name' => $user->name.' Company',
-                'slug' => $this->uniqueSlug(Company::class, $user->name, null, 'cong-ty'),
-                'city' => 'TP. Hồ Chí Minh',
-            ]);
+        $company = Auth::user()->company;
 
-            return $company;
+        if (! $company) {
+            throw new HttpResponseException(
+                redirect()->route('employer.company')->with('error', 'Vui lòng nhập thông tin doanh nghiệp trước khi sử dụng chức năng này.')
+            );
         }
 
-        return $user->company;
+        return $company;
+    }
+
+    /**
+     * Tin tuyển dụng thuộc công ty mình (tin công ty khác trả về 404 qua JobPostPolicy).
+     */
+    protected function findOwnedJob(int|string $id): JobPost
+    {
+        $job = JobPost::with('company')->findOrFail($id);
+        Gate::authorize('manage', $job);
+
+        return $job;
     }
 
     /**
      * Dashboard tổng quan Nhà tuyển dụng
      */
-    public function dashboard()
+    public function dashboard(): View
     {
         $company = $this->getEmployerCompany();
 
@@ -50,10 +68,10 @@ class EmployerController extends Controller
 
         $stats = [
             'total_jobs' => $jobIds->count(),
-            'active_jobs' => JobPost::where('company_id', $company->id)->approved()->notExpired()->count(),
+            'active_jobs' => JobPost::where('company_id', $company->id)->active()->count(),
             'pending_jobs' => JobPost::where('company_id', $company->id)->where('status', 'pending')->count(),
             'total_applications' => Application::whereIn('job_post_id', $jobIds)->count(),
-            'interviews_scheduled' => Interview::whereHas('application', function ($q) use ($jobIds) {
+            'interviews_scheduled' => Interview::where('status', 'scheduled')->whereHas('application', function ($q) use ($jobIds) {
                 $q->whereIn('job_post_id', $jobIds);
             })->count(),
         ];
@@ -74,50 +92,9 @@ class EmployerController extends Controller
     }
 
     /**
-     * Quy tắc kiểm tra dữ liệu tin tuyển dụng (dùng chung cho tạo mới và cập nhật).
-     *
-     * @return array<string, mixed>
-     */
-    protected function validateJob(Request $request, bool $isNew): array
-    {
-        return $request->validate([
-            'title' => ['required', 'string', 'max:255'],
-            'category_id' => ['required', 'exists:categories,id'],
-            'location_id' => ['required', 'exists:locations,id'],
-            'type' => ['required', 'in:full-time,part-time,remote,internship,hybrid'],
-            'experience_level' => ['required', 'in:all,intern,fresher,junior,middle,senior,lead'],
-            'salary_min' => ['nullable', 'numeric', 'min:0', 'max:1000'],
-            'salary_max' => array_merge(
-                ['nullable', 'numeric', 'min:0', 'max:1000'],
-                $request->filled('salary_min') ? ['gte:salary_min'] : []
-            ),
-            'salary_negotiable' => ['nullable', 'boolean'],
-            'deadline' => ['required', 'date', 'after_or_equal:today'],
-            'description' => ['required', 'string', 'min:30'],
-            'requirements' => ['nullable', 'string'],
-            'benefits' => ['nullable', 'string'],
-            'skills' => ['nullable', 'array'],
-            'skills.*' => ['exists:skills,id'],
-        ], [
-            'title.required' => 'Vui lòng nhập tiêu đề vị trí tuyển dụng.',
-            'category_id.required' => 'Vui lòng chọn ngành nghề.',
-            'location_id.required' => 'Vui lòng chọn địa điểm làm việc.',
-            'salary_min.max' => 'Lương tối thiểu nhập theo đơn vị triệu đồng và không quá 1000.',
-            'salary_max.max' => 'Lương tối đa nhập theo đơn vị triệu đồng và không quá 1000.',
-            'salary_max.gte' => 'Lương tối đa phải lớn hơn hoặc bằng lương tối thiểu.',
-            'deadline.required' => 'Vui lòng chọn hạn nộp hồ sơ.',
-            'deadline.after_or_equal' => $isNew
-                ? 'Hạn nộp hồ sơ phải từ hôm nay trở đi.'
-                : 'Hạn nộp hồ sơ phải từ hôm nay trở đi. Tin đã hết hạn cần chọn hạn mới trước khi gửi duyệt lại.',
-            'description.required' => 'Vui lòng nhập mô tả chi tiết công việc.',
-            'description.min' => 'Mô tả công việc tối thiểu 30 ký tự.',
-        ]);
-    }
-
-    /**
      * Danh sách tin tuyển dụng của công ty
      */
-    public function jobs()
+    public function jobs(): View
     {
         $company = $this->getEmployerCompany();
         $jobs = JobPost::where('company_id', $company->id)
@@ -132,7 +109,7 @@ class EmployerController extends Controller
     /**
      * Form tạo tin tuyển dụng mới
      */
-    public function createJob()
+    public function createJob(): View
     {
         $company = $this->getEmployerCompany();
         $categories = Category::all();
@@ -143,88 +120,74 @@ class EmployerController extends Controller
     }
 
     /**
-     * Lưu tin tuyển dụng mới
+     * Lưu tin tuyển dụng mới (luôn ở trạng thái chờ Admin duyệt)
      */
-    public function storeJob(Request $request)
+    public function storeJob(JobPostRequest $request): RedirectResponse
     {
         $company = $this->getEmployerCompany();
-
-        $validated = $this->validateJob($request, true);
-
-        $slug = $this->uniqueSlug(JobPost::class, $validated['title'], null, 'tin-tuyen-dung');
+        $attributes = $request->jobAttributes();
 
         $job = JobPost::create([
+            ...$attributes,
             'company_id' => $company->id,
-            'category_id' => $validated['category_id'],
-            'location_id' => $validated['location_id'],
-            'title' => $validated['title'],
-            'slug' => $slug,
-            'type' => $validated['type'],
-            'experience_level' => $validated['experience_level'],
-            'salary_min' => ($validated['salary_min'] ?? null) !== null ? $validated['salary_min'] * 1000000 : null,
-            'salary_max' => ($validated['salary_max'] ?? null) !== null ? $validated['salary_max'] * 1000000 : null,
-            'salary_negotiable' => $request->boolean('salary_negotiable'),
-            'deadline' => $validated['deadline'],
-            'description' => $validated['description'] ?? null,
-            'requirements' => $validated['requirements'] ?? null,
-            'benefits' => $validated['benefits'] ?? null,
+            'slug' => $this->uniqueSlug(JobPost::class, $attributes['title'], null, 'tin-tuyen-dung'),
             'status' => 'pending',
             'is_featured' => false,
         ]);
 
-        if (! empty($validated['skills'])) {
-            $job->skills()->sync($validated['skills']);
-        }
+        $job->skills()->sync($request->validated('skills', []));
 
-        return redirect()->route('employer.jobs.index')->with('success', 'Đã gửi tin tuyển dụng. Tin sẽ hiển thị sau khi Admin phê duyệt.');
+        $message = $company->is_verified
+            ? 'Đã gửi tin tuyển dụng. Tin sẽ hiển thị sau khi Admin phê duyệt.'
+            : 'Đã gửi tin tuyển dụng. Lưu ý: doanh nghiệp chưa được xác thực nên tin chỉ được duyệt sau khi bạn cập nhật mã số thuế và Admin xác thực doanh nghiệp.';
+
+        return redirect()->route('employer.jobs.index')->with('success', $message);
     }
 
     /**
      * Form chỉnh sửa tin tuyển dụng
      */
-    public function editJob($id)
+    public function editJob(int $id): View
     {
         $company = $this->getEmployerCompany();
-        $job = JobPost::where('company_id', $company->id)->findOrFail($id);
+        $job = $this->findOwnedJob($id);
         $categories = Category::all();
         $locations = Location::orderedForSelect();
         $skills = Skill::all();
         $jobSkillIds = $job->skills->pluck('id')->toArray();
+        $coreFieldsLocked = $job->hasActiveApplicants();
 
-        return view('employer.jobs.edit', compact('company', 'job', 'categories', 'locations', 'skills', 'jobSkillIds'));
+        return view('employer.jobs.edit', compact('company', 'job', 'categories', 'locations', 'skills', 'jobSkillIds', 'coreFieldsLocked'));
     }
 
     /**
-     * Cập nhật tin tuyển dụng
+     * Cập nhật tin tuyển dụng.
+     * Tin đã có người nộp hồ sơ thì các trường cốt lõi bị khóa (JobPostRequest tự giữ nguyên giá trị cũ).
      */
-    public function updateJob(Request $request, $id)
+    public function updateJob(JobPostRequest $request, int $id): RedirectResponse
     {
-        $company = $this->getEmployerCompany();
-        $job = JobPost::where('company_id', $company->id)->findOrFail($id);
+        $job = $request->jobPost();
+        $coreFieldsLocked = $job->hasActiveApplicants();
 
-        $validated = $this->validateJob($request, false);
+        DB::transaction(function () use ($job, $request): void {
+            $job->update([
+                ...$request->jobAttributes(),
+                'status' => 'pending',
+                'rejection_note' => null,
+            ]);
 
-        $job->update([
-            'category_id' => $validated['category_id'],
-            'location_id' => $validated['location_id'],
-            'title' => $validated['title'],
-            'type' => $validated['type'],
-            'experience_level' => $validated['experience_level'],
-            'salary_min' => ($validated['salary_min'] ?? null) !== null ? $validated['salary_min'] * 1000000 : null,
-            'salary_max' => ($validated['salary_max'] ?? null) !== null ? $validated['salary_max'] * 1000000 : null,
-            'salary_negotiable' => $request->boolean('salary_negotiable'),
-            'deadline' => $validated['deadline'],
-            'description' => $validated['description'] ?? null,
-            'requirements' => $validated['requirements'] ?? null,
-            'benefits' => $validated['benefits'] ?? null,
-            'status' => 'pending',
-            'rejection_note' => null,
-        ]);
+            $job->skills()->sync($request->validated('skills', []));
+        });
 
-        if (isset($validated['skills'])) {
-            $job->skills()->sync($validated['skills']);
-        } else {
-            $job->skills()->detach();
+        if ($coreFieldsLocked) {
+            $job->applications()->whereIn('status', ApplicationStatus::activeValues())->pluck('user_id')->unique()
+                ->each(fn (int $userId) => UserNotification::notifyUser(
+                    $userId,
+                    'job_updated',
+                    'Tin bạn ứng tuyển vừa được cập nhật',
+                    "Nhà tuyển dụng đã cập nhật nội dung tin \"{$job->title}\" (mô tả, yêu cầu hoặc quyền lợi). Hãy xem lại khi tin được duyệt.",
+                    route('candidate.applications')
+                ));
         }
 
         return redirect()->route('employer.jobs.index')->with('success', 'Đã cập nhật và gửi tin để Admin duyệt lại.');
@@ -233,10 +196,9 @@ class EmployerController extends Controller
     /**
      * Đóng hoặc Mở lại tin tuyển dụng
      */
-    public function toggleJobStatus($id)
+    public function toggleJobStatus(int $id): RedirectResponse
     {
-        $company = $this->getEmployerCompany();
-        $job = JobPost::where('company_id', $company->id)->findOrFail($id);
+        $job = $this->findOwnedJob($id);
 
         if (! in_array($job->status, ['approved', 'closed'], true)) {
             return back()->with('error', 'Tin chưa được phê duyệt. Bạn có thể chỉnh sửa và gửi Admin duyệt lại.');
@@ -256,38 +218,43 @@ class EmployerController extends Controller
     /**
      * Gia hạn tin tuyển dụng (kéo dài thời gian hiển thị thêm số ngày quy định)
      */
-    public function renewJob(Request $request, $id)
+    public function renewJob(Request $request, int $id): RedirectResponse
     {
-        $company = $this->getEmployerCompany();
-        $job = JobPost::where('company_id', $company->id)->findOrFail($id);
+        $job = $this->findOwnedJob($id);
 
-        $validated = $request->validate(['extend_days' => ['sometimes', 'integer', 'min:1', 'max:90']]);
+        $validated = $request->validate(['extend_days' => ['sometimes', 'integer', 'min:1', 'max:'.JobPost::MAX_OPEN_DAYS]]);
         $days = (int) ($validated['extend_days'] ?? 30);
-        $currentDeadline = Carbon::parse($job->deadline);
-        $baseDate = $currentDeadline->isFuture() ? $currentDeadline : Carbon::now();
-        $newDeadline = $baseDate->copy()->addDays($days)->format('Y-m-d');
+        $currentDeadline = Carbon::parse($job->deadline)->startOfDay();
+        $baseDate = $currentDeadline->gte(Carbon::today()) ? $currentDeadline : Carbon::today();
+        // Cùng giới hạn với lúc tạo tin: hạn nộp không vượt quá MAX_OPEN_DAYS ngày tính từ hôm nay.
+        $newDeadline = $baseDate->copy()->addDays($days)->min(JobPost::maxDeadline());
+
+        if ($newDeadline->lte($currentDeadline)) {
+            return back()->with('error', 'Tin đã ở hạn nộp tối đa ('.JobPost::MAX_OPEN_DAYS.' ngày kể từ hôm nay). Hãy gia hạn khi tin gần hết hạn.');
+        }
 
         $job->update([
-            'deadline' => $newDeadline,
+            'deadline' => $newDeadline->toDateString(),
         ]);
 
-        return back()->with('success', "Đã gia hạn tin tuyển dụng '{$job->title}' thêm {$days} ngày (đến ngày {$newDeadline}).");
+        return back()->with('success', "Đã gia hạn tin tuyển dụng '{$job->title}' đến ngày {$newDeadline->format('d/m/Y')}.");
     }
 
     /**
      * Xóa tin tuyển dụng (chỉ cho phép khi tin chưa có hồ sơ ứng tuyển)
      */
-    public function destroyJob($id)
+    public function destroyJob(int $id): RedirectResponse
     {
-        $company = $this->getEmployerCompany();
-        $job = JobPost::where('company_id', $company->id)->findOrFail($id);
+        $job = $this->findOwnedJob($id);
 
         if ($job->applications()->exists()) {
             return back()->with('error', 'Không thể xóa tin đã có ứng viên nộp hồ sơ. Bạn có thể đóng tin để ngừng nhận hồ sơ.');
         }
 
-        $job->skills()->detach();
-        $job->delete();
+        DB::transaction(function () use ($job): void {
+            $job->skills()->detach();
+            $job->delete();
+        });
 
         return redirect()->route('employer.jobs.index')->with('success', 'Đã xóa tin tuyển dụng thành công.');
     }
@@ -295,7 +262,7 @@ class EmployerController extends Controller
     /**
      * Danh sách ứng viên đã nộp hồ sơ
      */
-    public function applications(Request $request, JobMatchingService $matcher, $job_id = null)
+    public function applications(Request $request, JobMatchingService $matcher, $job_id = null): View
     {
         $company = $this->getEmployerCompany();
         $jobIds = JobPost::where('company_id', $company->id)->pluck('id');
@@ -309,12 +276,12 @@ class EmployerController extends Controller
         }
 
         if ($request->filled('status')) {
-            $query->where('status', $request->status);
+            $query->where('status', $request->string('status')->toString());
         }
 
         $applications = $query->latest()->paginate(12)->withQueryString();
         $applications->getCollection()->transform(function (Application $app) use ($matcher) {
-            $app->setAttribute('match_analysis', $matcher->analyze($app->user, $app->jobPost));
+            $app->setAttribute('match_analysis', $matcher->analyze($app->user, $app->jobPost, $app->cv));
 
             return $app;
         });
@@ -333,7 +300,7 @@ class EmployerController extends Controller
         $jobIds = JobPost::where('company_id', $company->id)->pluck('id');
 
         $query = Application::whereIn('job_post_id', $jobIds)
-            ->with(['jobPost.skills', 'user.skills', 'interview'])
+            ->with(['jobPost.skills', 'user.skills', 'cv', 'interview'])
             ->latest();
 
         if ($request->filled('job_id')) {
@@ -362,7 +329,8 @@ class EmployerController extends Controller
             ]);
 
             foreach ($applications as $app) {
-                $match = $matcher->analyze($app->user, $app->jobPost);
+                $match = $matcher->analyze($app->user, $app->jobPost, $app->cv);
+                $matchText = $match['score'] === null ? 'Tin không yêu cầu kỹ năng' : $match['score'].'%';
                 $email = $app->isContactVisible() ? $app->user->email : Str::mask($app->user->email, '*', 3, 6);
                 $phone = $app->isContactVisible() ? ($app->user->phone ?? '') : 'Ẩn (Chờ duyệt)';
                 $interviewText = $app->interview?->interview_date?->format('H:i d/m/Y') ?? '';
@@ -370,7 +338,7 @@ class EmployerController extends Controller
                 fputcsv($handle, [
                     $app->user->name,
                     $app->jobPost->title,
-                    $match['score'].'%',
+                    $matchText,
                     $app->status_label,
                     $email,
                     $phone,
@@ -386,46 +354,48 @@ class EmployerController extends Controller
     }
 
     /**
-     * Cập nhật trạng thái ứng viên
-     * Lưu ý: Khi chuyển trạng thái từ 'submitted' sang 'viewed'/'interview'/'accepted',
-     * thông tin SĐT và Email của ứng viên sẽ được mở khóa để nhà tuyển dụng liên hệ!
+     * Cập nhật trạng thái ứng viên.
+     * Khi hồ sơ rời trạng thái "Đã nộp", SĐT và Email ứng viên được mở khóa để nhà tuyển dụng liên hệ.
      */
-    public function updateApplicationStatus(Request $request, $id)
+    public function updateApplicationStatus(UpdateApplicationStatusRequest $request, int $id): RedirectResponse
     {
-        $company = $this->getEmployerCompany();
-        $jobIds = JobPost::where('company_id', $company->id)->pluck('id');
+        $application = $request->application();
+        $newStatus = $request->newStatus();
 
-        $application = Application::whereIn('job_post_id', $jobIds)->findOrFail($id);
-
-        if ($application->status === 'withdrawn') {
+        if ($application->statusEnum() === ApplicationStatus::Withdrawn) {
             return back()->with('error', 'Ứng viên đã rút hồ sơ này.');
         }
 
-        $request->validate([
-            'status' => ['required', 'in:submitted,viewed,interview,accepted,rejected'],
-        ]);
-
-        $newStatus = $request->string('status')->toString();
-
-        if ($newStatus === $application->status) {
+        if ($newStatus === $application->statusEnum()) {
             return back()->with('success', 'Trạng thái hồ sơ không thay đổi.');
         }
 
-        // Hồ sơ đã được xử lý thì không quay lại "Chưa duyệt" (tránh ẩn lại liên hệ và mở lại quyền rút hồ sơ).
-        if ($newStatus === 'submitted') {
-            return back()->with('error', 'Hồ sơ đã được xử lý, không thể chuyển về trạng thái chưa duyệt.');
-        }
-
         // "Mời phỏng vấn" phải đi kèm lịch cụ thể để ứng viên biết thời gian, địa điểm.
-        if ($newStatus === 'interview' && ! $application->interview()->exists()) {
+        if ($newStatus === ApplicationStatus::Interview) {
             return back()->with('error', 'Hãy dùng nút "Lên lịch phỏng vấn" để mời ứng viên kèm thời gian và địa điểm.');
         }
 
-        $application->update([
-            'status' => $newStatus,
-        ]);
+        // Hồ sơ chỉ đi tiếp theo quy trình; đã có kết quả thì không đổi nữa.
+        if (! $application->canTransitionTo($newStatus->value)) {
+            return back()->with('error', $application->isFinal()
+                ? 'Hồ sơ đã có kết quả ('.$application->status_label.'), không thể thay đổi.'
+                : 'Không thể đưa hồ sơ quay lại bước trước ('.$application->status_label.').');
+        }
 
-        $application->loadMissing('jobPost');
+        DB::transaction(function () use ($application, $newStatus): void {
+            $application->update(['status' => $newStatus->value]);
+
+            // Có kết quả thì lịch phỏng vấn đang chờ cũng kết thúc theo.
+            $interviewStatus = match ($newStatus) {
+                ApplicationStatus::Rejected => 'cancelled',
+                ApplicationStatus::Accepted => 'completed',
+                default => null,
+            };
+            if ($interviewStatus) {
+                $application->interview()->where('status', 'scheduled')->update(['status' => $interviewStatus]);
+            }
+        });
+
         UserNotification::notifyUser(
             $application->user_id,
             'application_status',
@@ -438,53 +408,33 @@ class EmployerController extends Controller
     }
 
     /**
-     * Gửi lời mời phỏng vấn cho ứng viên
+     * Gửi lời mời phỏng vấn (hoặc đổi lịch) cho ứng viên
      */
-    public function inviteInterview(Request $request, $id)
+    public function inviteInterview(InviteInterviewRequest $request, int $id): RedirectResponse
     {
-        $company = $this->getEmployerCompany();
-        $jobIds = JobPost::where('company_id', $company->id)->pluck('id');
+        // Quyền, chủ sở hữu và trạng thái hồ sơ đã được InviteInterviewRequest kiểm tra.
+        $application = $request->application();
+        $validated = $request->validated();
 
-        $application = Application::whereIn('job_post_id', $jobIds)->findOrFail($id);
+        DB::transaction(function () use ($application, $validated): void {
+            Interview::updateOrCreate(
+                ['application_id' => $application->id],
+                [
+                    'interview_date' => $validated['interview_date'],
+                    'interview_type' => $validated['interview_type'],
+                    'location_or_link' => $validated['location_or_link'],
+                    'note' => $validated['note'] ?? null,
+                    'status' => 'scheduled',
+                    // Lịch mới/đổi lịch thì ứng viên cần xác nhận lại.
+                    'candidate_response' => null,
+                    'candidate_note' => null,
+                    'responded_at' => null,
+                ]
+            );
 
-        $permission = $application->interview()->exists() ? 'interviews.update' : 'interviews.create';
-        abort_unless(RolePermission::allows($request->user()->role, $permission), 403, 'Bạn chưa được cấp quyền thực hiện thao tác này với lịch phỏng vấn.');
+            $application->update(['status' => ApplicationStatus::Interview->value]);
+        });
 
-        if ($application->status === 'withdrawn') {
-            return back()->with('error', 'Ứng viên đã rút hồ sơ này.');
-        }
-
-        if (in_array($application->status, ['accepted', 'rejected'], true)) {
-            return back()->with('error', 'Hồ sơ đã có kết quả ('.$application->status_label.'), không thể xếp lịch phỏng vấn.');
-        }
-
-        $validated = $request->validate([
-            'interview_date' => ['required', 'date', 'after:now'],
-            'interview_type' => ['required', 'in:online,offline'],
-            'location_or_link' => ['required', 'string', 'max:255'],
-            'note' => ['nullable', 'string', 'max:1000'],
-        ], [
-            'interview_date.required' => 'Vui lòng chọn thời gian phỏng vấn.',
-            'interview_date.after' => 'Thời gian phỏng vấn phải ở tương lai.',
-            'location_or_link.required' => 'Vui lòng cung cấp link họp trực tuyến hoặc địa chỉ phỏng vấn.',
-        ]);
-
-        // Cập nhật hoặc tạo mới lịch phỏng vấn
-        Interview::updateOrCreate(
-            ['application_id' => $application->id],
-            [
-                'interview_date' => $validated['interview_date'],
-                'interview_type' => $validated['interview_type'],
-                'location_or_link' => $validated['location_or_link'],
-                'note' => $validated['note'] ?? null,
-                'status' => 'scheduled',
-            ]
-        );
-
-        // Chuyển trạng thái hồ sơ sang 'interview'
-        $application->update(['status' => 'interview']);
-
-        $application->loadMissing('jobPost');
         $dateText = Carbon::parse($validated['interview_date'])->format('H:i, d/m/Y');
         UserNotification::notifyUser(
             $application->user_id,
@@ -498,11 +448,11 @@ class EmployerController extends Controller
     }
 
     /**
-     * Trang chỉnh sửa thông tin doanh nghiệp
+     * Trang chỉnh sửa thông tin doanh nghiệp (chưa có thì hiện form trống để nhập lần đầu)
      */
-    public function companyEdit()
+    public function companyEdit(): View
     {
-        $company = $this->getEmployerCompany();
+        $company = Auth::user()->company ?? new Company;
 
         return view('employer.company', compact('company'));
     }
@@ -510,27 +460,34 @@ class EmployerController extends Controller
     /**
      * Lưu cập nhật thông tin doanh nghiệp
      */
-    public function companyUpdate(Request $request)
+    public function companyUpdate(UpdateCompanyRequest $request): RedirectResponse
     {
-        $company = $this->getEmployerCompany();
+        $validated = $request->validated();
+        $company = Auth::user()->company;
 
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            // Cho phép giữ tỉnh cũ (dữ liệu trước khi có danh sách 34 tỉnh) để không bắt NTD sửa lại.
-            'city' => ['required', 'string', 'max:100', Rule::in(array_filter([...config('provinces'), $company->city]))],
-            'address' => ['nullable', 'string', 'max:255'],
-            'website' => ['nullable', 'url', 'max:255'],
-            'size' => ['nullable', 'string', 'max:50'],
-            'description' => ['nullable', 'string', 'max:3000'],
-        ], [
-            'name.required' => 'Tên công ty không được để trống.',
-            'city.required' => 'Vui lòng chọn tỉnh/thành phố.',
-            'city.in' => 'Tỉnh/thành phố không có trong danh sách.',
-            'website.url' => 'Địa chỉ website không hợp lệ.',
-        ]);
+        if (! $company) {
+            $company = Company::create([
+                ...$validated,
+                'user_id' => Auth::id(),
+                'slug' => $this->uniqueSlug(Company::class, $validated['name'], null, 'cong-ty'),
+                'is_verified' => false,
+            ]);
+            Auth::user()->setRelation('company', $company);
+
+            return redirect()->route('employer.dashboard')->with('success', 'Đã tạo hồ sơ doanh nghiệp. Hãy chờ Admin xác thực để tin tuyển dụng được duyệt.');
+        }
+
+        // Đổi tên hoặc mã số thuế sau khi đã xác thực thì phải xác thực lại (chống xác thực xong rồi đổi thành tên công ty khác).
+        $needsReverify = $company->is_verified
+            && ($validated['name'] !== $company->name || ($validated['tax_code'] ?? null) !== $company->tax_code);
+        if ($needsReverify) {
+            $validated['is_verified'] = false;
+        }
 
         $company->update($validated);
 
-        return back()->with('success', 'Cập nhật thông tin công ty thành công!');
+        return back()->with('success', $needsReverify
+            ? 'Đã cập nhật. Do đổi tên hoặc mã số thuế, doanh nghiệp cần Admin xác thực lại; trong thời gian chờ, tin tuyển dụng tạm ẩn.'
+            : 'Cập nhật thông tin công ty thành công!');
     }
 }

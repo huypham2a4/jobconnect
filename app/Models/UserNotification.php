@@ -2,9 +2,12 @@
 
 namespace App\Models;
 
+use App\Events\NotificationCreated;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class UserNotification extends Model
 {
@@ -64,12 +67,29 @@ class UserNotification extends Model
             return null;
         }
 
-        return self::create([
+        $notification = self::create([
             'user_id' => $userId,
             'type' => $type,
             'title' => $title,
             'message' => $message,
             'link' => $link,
         ]);
+
+        $notification->broadcastRealtime();
+
+        return $notification;
+    }
+
+    /**
+     * Đẩy thông báo qua WebSocket. Nếu máy chủ Reverb chưa bật thì bỏ qua:
+     * thông báo vẫn đã lưu trong database và hiện khi người dùng tải lại trang.
+     */
+    public function broadcastRealtime(): void
+    {
+        try {
+            event(new NotificationCreated($this));
+        } catch (Throwable $exception) {
+            Log::warning('Không đẩy được thông báo realtime (Reverb chưa chạy?): '.$exception->getMessage());
+        }
     }
 }
